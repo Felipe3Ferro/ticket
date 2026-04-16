@@ -7,7 +7,6 @@ import br.ferro.ticket.catalog.app.mapper.EventoMapper;
 import br.ferro.ticket.catalog.domain.entity.Evento;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
 import br.ferro.ticket.catalog.infra.config.CacheConstants;
-import br.ferro.ticket.catalog.infra.messaging.EventoProducer;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +22,6 @@ public class EventoService {
 
   private final EventoRepository eventoRepository;
   private final EventoMapper eventoMapper;
-  private final EventoProducer eventoProducer;
 
   @Transactional
   @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
@@ -31,11 +29,7 @@ public class EventoService {
     Evento evento = eventoMapper.toEntity(eventoRequestDTO);
     evento.definirTiposIngresso(evento.getTiposIngresso());
     Evento eventoSalvo = eventoRepository.save(evento);
-
-    EventoResponseDTO eventoResponseDTO = eventoMapper.toResponseDTO(eventoSalvo);
-    eventoProducer.enviarEventoCriado(eventoResponseDTO);
-
-    return eventoResponseDTO;
+    return eventoMapper.toResponseDTO(eventoSalvo);
   }
 
   @Transactional(readOnly = true)
@@ -64,8 +58,6 @@ public class EventoService {
     Evento evento = eventoRepository
         .findById(id)
         .orElseThrow(() -> new ResourceNotFoundException("Evento não encontrado com o ID: " + id));
-
     eventoRepository.delete(evento);
-    eventoProducer.enviarEventoRemovido(id);
   }
 }

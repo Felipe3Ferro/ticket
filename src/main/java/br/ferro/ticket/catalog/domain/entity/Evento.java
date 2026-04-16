@@ -42,8 +42,7 @@ public class Evento {
 
   public void definirTiposIngresso(List<TipoIngresso> tipos) {
     this.tiposIngresso.clear();
-    if (tipos == null)
-      return;
+    if (tipos == null) return;
     tipos.forEach(this::adicionarTipoIngresso);
   }
 

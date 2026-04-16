@@ -13,7 +13,7 @@ import br.ferro.ticket.catalog.domain.entity.Evento;
 import br.ferro.ticket.catalog.domain.entity.TipoIngresso;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
 import br.ferro.ticket.catalog.domain.repository.TipoIngressoRepository;
-import br.ferro.ticket.catalog.infra.messaging.TipoIngressoProducer;
+import br.ferro.ticket.catalog.infra.kafka.producer.TipoIngressoProducer;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -170,7 +170,8 @@ class TipoIngressoServiceTest {
   }
 
   @Test
-  @DisplayName("Deve lançar ResourceNotFoundException ao remover quando tipo de ingresso não existir")
+  @DisplayName(
+      "Deve lançar ResourceNotFoundException ao remover quando tipo de ingresso não existir")
   void remover_shouldThrowException_whenNotFound() {
     // Arrange
     UUID eventoId = UUID.randomUUID();

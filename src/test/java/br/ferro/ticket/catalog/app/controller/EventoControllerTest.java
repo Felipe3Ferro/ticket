@@ -78,9 +78,7 @@ class EventoControllerTest {
     UUID id = UUID.randomUUID();
 
     // Act & Assert
-    mockMvc
-        .perform(delete("/api/v1/eventos/{id}", id))
-        .andExpect(status().isNoContent());
+    mockMvc.perform(delete("/api/v1/eventos/{id}", id)).andExpect(status().isNoContent());
   }
 
   @Test

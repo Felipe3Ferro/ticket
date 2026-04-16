@@ -13,7 +13,7 @@ import br.ferro.ticket.catalog.app.exception.ResourceNotFoundException;
 import br.ferro.ticket.catalog.app.mapper.EventoMapper;
 import br.ferro.ticket.catalog.domain.entity.Evento;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
-import br.ferro.ticket.catalog.infra.messaging.EventoProducer;
+import br.ferro.ticket.catalog.infra.kafka.producer.EventoProducer;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -52,6 +52,7 @@ class EventoServiceTest {
     Evento evento = new Evento();
     evento.setId(UUID.randomUUID());
     evento.setNome(requestDTO.nome());
+    evento.setTiposIngresso(new ArrayList<>());
 
     EventoResponseDTO responseDTO =
         new EventoResponseDTO(
@@ -88,7 +89,12 @@ class EventoServiceTest {
 
     EventoResponseDTO responseDTO =
         new EventoResponseDTO(
-            evento.getId(), evento.getNome(), null, LocalDateTime.now().plusDays(30), null, List.of());
+            evento.getId(),
+            evento.getNome(),
+            null,
+            LocalDateTime.now().plusDays(30),
+            null,
+            List.of());
 
     when(eventoRepository.findAllWithTiposIngresso()).thenReturn(List.of(evento));
     when(eventoMapper.toResponseDTO(evento)).thenReturn(responseDTO);
@@ -113,7 +119,8 @@ class EventoServiceTest {
     evento.setNome("Carnaval SP");
 
     EventoResponseDTO responseDTO =
-        new EventoResponseDTO(id, evento.getNome(), null, LocalDateTime.now().plusDays(60), null, List.of());
+        new EventoResponseDTO(
+            id, evento.getNome(), null, LocalDateTime.now().plusDays(60), null, List.of());
 
     when(eventoRepository.findByIdWithTiposIngresso(id)).thenReturn(Optional.of(evento));
     when(eventoMapper.toResponseDTO(evento)).thenReturn(responseDTO);

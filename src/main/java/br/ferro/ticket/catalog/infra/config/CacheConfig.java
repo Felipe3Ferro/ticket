@@ -11,6 +11,9 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import tools.jackson.databind.DefaultTyping;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
 @Configuration
@@ -18,11 +21,16 @@ import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 public class CacheConfig {
 
   private GenericJacksonJsonRedisSerializer redisSerializer() {
-    return GenericJacksonJsonRedisSerializer.builder()
-        .enableDefaultTyping(
-            BasicPolymorphicTypeValidator.builder().allowIfBaseType(Object.class).build())
-        .enableSpringCacheNullValueSupport()
-        .build();
+    ObjectMapper mapper =
+        JsonMapper.builder()
+            .activateDefaultTyping(
+                BasicPolymorphicTypeValidator.builder()
+                    .allowIfBaseType("br.ferro.ticket")
+                    .allowIfBaseType("java.util")
+                    .build(),
+                DefaultTyping.NON_FINAL)
+            .build();
+    return new GenericJacksonJsonRedisSerializer(mapper);
   }
 
   private RedisCacheConfiguration defaultConfig() {
@@ -41,11 +49,11 @@ public class CacheConfig {
         .withInitialCacheConfigurations(
             Map.of(
                 CacheConstants.CACHE_EVENTOS,
-                    defaultConfig().entryTtl(Duration.ofMinutes(5)),
+                defaultConfig().entryTtl(Duration.ofMinutes(5)),
                 CacheConstants.CACHE_EVENTO,
-                    defaultConfig().entryTtl(Duration.ofMinutes(10)),
+                defaultConfig().entryTtl(Duration.ofMinutes(10)),
                 CacheConstants.CACHE_TIPOS_INGRESSO,
-                    defaultConfig().entryTtl(Duration.ofMinutes(5))))
+                defaultConfig().entryTtl(Duration.ofMinutes(5))))
         .build();
   }
 }

@@ -9,7 +9,6 @@ import br.ferro.ticket.catalog.domain.entity.TipoIngresso;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
 import br.ferro.ticket.catalog.domain.repository.TipoIngressoRepository;
 import br.ferro.ticket.catalog.infra.config.CacheConstants;
-import br.ferro.ticket.catalog.infra.messaging.TipoIngressoProducer;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -26,31 +25,23 @@ public class TipoIngressoService {
   private final TipoIngressoRepository tipoIngressoRepository;
   private final EventoRepository eventoRepository;
   private final TipoIngressoMapper tipoIngressoMapper;
-  private final TipoIngressoProducer tipoIngressoProducer;
 
   @Transactional
-  @Caching(
-      evict = {
-        @CacheEvict(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId"),
-        @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#eventoId"),
-        @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
-      })
+  @Caching(evict = {
+      @CacheEvict(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId"),
+      @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#eventoId"),
+      @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
+  })
   public TipoIngressoResponseDTO adicionar(UUID eventoId, TipoIngressoRequestDTO requestDTO) {
-    Evento evento =
-        eventoRepository
-            .findById(eventoId)
-            .orElseThrow(
-                () -> new ResourceNotFoundException("Evento não encontrado com o ID: " + eventoId));
+    Evento evento = eventoRepository
+        .findById(eventoId)
+        .orElseThrow(() -> new ResourceNotFoundException("Evento não encontrado com o ID: " + eventoId));
 
     TipoIngresso tipoIngresso = tipoIngressoMapper.toEntity(requestDTO);
     tipoIngresso.setEvento(evento);
 
     TipoIngresso salvo = tipoIngressoRepository.save(tipoIngresso);
-    TipoIngressoResponseDTO responseDTO = tipoIngressoMapper.toResponseDTO(salvo);
-
-    tipoIngressoProducer.enviarTipoIngressoCriado(responseDTO);
-
-    return responseDTO;
+    return tipoIngressoMapper.toResponseDTO(salvo);
   }
 
   @Transactional(readOnly = true)
@@ -69,28 +60,19 @@ public class TipoIngressoService {
     return tipoIngressoRepository
         .findByIdAndEventoId(id, eventoId)
         .map(tipoIngressoMapper::toResponseDTO)
-        .orElseThrow(
-            () ->
-                new ResourceNotFoundException(
-                    "Tipo de ingresso não encontrado com o ID: " + id));
+        .orElseThrow(() -> new ResourceNotFoundException("Tipo de ingresso não encontrado com o ID: " + id));
   }
 
   @Transactional
-  @Caching(
-      evict = {
-        @CacheEvict(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId"),
-        @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#eventoId"),
-        @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
-      })
+  @Caching(evict = {
+      @CacheEvict(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId"),
+      @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#eventoId"),
+      @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
+  })
   public void remover(UUID eventoId, UUID id) {
-    TipoIngresso existente =
-        tipoIngressoRepository
-            .findByIdAndEventoId(id, eventoId)
-            .orElseThrow(
-                () ->
-                    new ResourceNotFoundException(
-                        "Tipo de ingresso não encontrado com o ID: " + id));
-
+    TipoIngresso existente = tipoIngressoRepository
+        .findByIdAndEventoId(id, eventoId)
+        .orElseThrow(() -> new ResourceNotFoundException("Tipo de ingresso não encontrado com o ID: " + id));
     tipoIngressoRepository.delete(existente);
   }
 }

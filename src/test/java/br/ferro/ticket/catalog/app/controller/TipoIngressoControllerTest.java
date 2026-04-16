@@ -55,7 +55,10 @@ class TipoIngressoControllerTest {
                 .content(objectMapper.writeValueAsString(requestDTO)))
         .andExpect(status().isCreated())
         .andExpect(header().exists("Location"))
-        .andExpect(header().string("Location", org.hamcrest.Matchers.containsString(responseDTO.id().toString())))
+        .andExpect(
+            header()
+                .string(
+                    "Location", org.hamcrest.Matchers.containsString(responseDTO.id().toString())))
         .andExpect(jsonPath("$.id").value(responseDTO.id().toString()))
         .andExpect(jsonPath("$.nomeSetor").value("VIP"));
   }
@@ -146,7 +149,8 @@ class TipoIngressoControllerTest {
     UUID id = UUID.randomUUID();
 
     when(tipoIngressoService.buscarPorId(eventoId, id))
-        .thenThrow(new ResourceNotFoundException("Tipo de ingresso não encontrado com o ID: " + id));
+        .thenThrow(
+            new ResourceNotFoundException("Tipo de ingresso não encontrado com o ID: " + id));
 
     // Act & Assert
     mockMvc
@@ -163,9 +167,7 @@ class TipoIngressoControllerTest {
     UUID id = UUID.randomUUID();
 
     // Act & Assert
-    mockMvc
-        .perform(delete(BASE_URL + "/{id}", eventoId, id))
-        .andExpect(status().isNoContent());
+    mockMvc.perform(delete(BASE_URL + "/{id}", eventoId, id)).andExpect(status().isNoContent());
   }
 
   @Test
