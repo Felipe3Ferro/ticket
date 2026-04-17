@@ -27,15 +27,18 @@ public class TipoIngressoService {
   private final TipoIngressoMapper tipoIngressoMapper;
 
   @Transactional
-  @Caching(evict = {
-      @CacheEvict(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId"),
-      @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#eventoId"),
-      @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
-  })
+  @Caching(
+      evict = {
+        @CacheEvict(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId"),
+        @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#eventoId"),
+        @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
+      })
   public TipoIngressoResponseDTO adicionar(UUID eventoId, TipoIngressoRequestDTO requestDTO) {
-    Evento evento = eventoRepository
-        .findById(eventoId)
-        .orElseThrow(() -> new ResourceNotFoundException("Evento não encontrado com o ID: " + eventoId));
+    Evento evento =
+        eventoRepository
+            .findById(eventoId)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("Evento não encontrado com o ID: " + eventoId));
 
     TipoIngresso tipoIngresso = tipoIngressoMapper.toEntity(requestDTO);
     tipoIngresso.setEvento(evento);
@@ -60,19 +63,25 @@ public class TipoIngressoService {
     return tipoIngressoRepository
         .findByIdAndEventoId(id, eventoId)
         .map(tipoIngressoMapper::toResponseDTO)
-        .orElseThrow(() -> new ResourceNotFoundException("Tipo de ingresso não encontrado com o ID: " + id));
+        .orElseThrow(
+            () -> new ResourceNotFoundException("Tipo de ingresso não encontrado com o ID: " + id));
   }
 
   @Transactional
-  @Caching(evict = {
-      @CacheEvict(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId"),
-      @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#eventoId"),
-      @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
-  })
+  @Caching(
+      evict = {
+        @CacheEvict(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId"),
+        @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#eventoId"),
+        @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
+      })
   public void remover(UUID eventoId, UUID id) {
-    TipoIngresso existente = tipoIngressoRepository
-        .findByIdAndEventoId(id, eventoId)
-        .orElseThrow(() -> new ResourceNotFoundException("Tipo de ingresso não encontrado com o ID: " + id));
+    TipoIngresso existente =
+        tipoIngressoRepository
+            .findByIdAndEventoId(id, eventoId)
+            .orElseThrow(
+                () ->
+                    new ResourceNotFoundException(
+                        "Tipo de ingresso não encontrado com o ID: " + id));
     tipoIngressoRepository.delete(existente);
   }
 }

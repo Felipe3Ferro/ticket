@@ -1,5 +1,5 @@
 server:
-  port: 8081
+  port: 8080
 
 spring:
   application:
@@ -17,7 +17,7 @@ spring:
 
   jpa:
     hibernate:
-      ddl-auto: validate
+      ddl-auto: none #validate, update, create, create-drop
     show-sql: true
     properties:
       hibernate:
@@ -31,13 +31,22 @@ spring:
   cache:
     type: redis
 
+  kafka:
+    bootstrap-servers: localhost:9092
+    consumer:
+      group-id: ticket-catalog-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
   output:
     ansi:
       enabled: always
 
-logging:
-  level:
-    br.ferro.ticket: INFO
+  logging:
+    level:
+    org.springframework.kafka: DEBUG
+    org.springframework.boot.autoconfigure.kafka: DEBUG
 
 springdoc:
   swagger-ui:

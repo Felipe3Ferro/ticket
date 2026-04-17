@@ -8,12 +8,10 @@ import static org.mockito.Mockito.when;
 
 import br.ferro.ticket.catalog.app.dto.EventoRequestDTO;
 import br.ferro.ticket.catalog.app.dto.EventoResponseDTO;
-import br.ferro.ticket.catalog.app.dto.TipoIngressoResponseDTO;
 import br.ferro.ticket.catalog.app.exception.ResourceNotFoundException;
 import br.ferro.ticket.catalog.app.mapper.EventoMapper;
 import br.ferro.ticket.catalog.domain.entity.Evento;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
-import br.ferro.ticket.catalog.infra.kafka.producer.EventoProducer;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,16 +28,13 @@ import org.mockito.junit.jupiter.MockitoExtension;
 class EventoServiceTest {
 
   @Mock private EventoRepository eventoRepository;
-
   @Mock private EventoMapper eventoMapper;
-
-  @Mock private EventoProducer eventoProducer;
 
   @InjectMocks private EventoService eventoService;
 
   @Test
-  @DisplayName("Deve criar um evento, salvar no repositório e notificar o Kafka com sucesso")
-  void criarEvento_shouldSaveAndProduceEvent_whenSuccessful() {
+  @DisplayName("Deve criar um evento e salvar no repositório quando chamado com sucesso")
+  void criarEvento_shouldSaveAndReturn_whenSuccessful() {
     // Arrange
     EventoRequestDTO requestDTO =
         new EventoRequestDTO(
@@ -61,7 +56,7 @@ class EventoServiceTest {
             requestDTO.descricao(),
             requestDTO.dataHora(),
             requestDTO.local(),
-            new ArrayList<TipoIngressoResponseDTO>());
+            List.of());
 
     when(eventoMapper.toEntity(any(EventoRequestDTO.class))).thenReturn(evento);
     when(eventoRepository.save(any(Evento.class))).thenReturn(evento);
@@ -76,7 +71,6 @@ class EventoServiceTest {
     assertThat(result.nome()).isEqualTo(requestDTO.nome());
 
     verify(eventoRepository).save(evento);
-    verify(eventoProducer).enviarEventoCriado(responseDTO);
   }
 
   @Test
@@ -136,8 +130,24 @@ class EventoServiceTest {
   }
 
   @Test
-  @DisplayName("Deve remover evento e publicar no Kafka quando encontrado")
-  void removerEvento_shouldDeleteAndPublish_whenFound() {
+  @DisplayName("Deve lançar ResourceNotFoundException quando o ID não existir")
+  void buscarEventoPorId_shouldThrowException_whenNotFound() {
+    // Arrange
+    UUID id = UUID.randomUUID();
+
+    when(eventoRepository.findByIdWithTiposIngresso(id)).thenReturn(Optional.empty());
+
+    // Act & Assert
+    assertThatThrownBy(() -> eventoService.buscarEventoPorId(id))
+        .isInstanceOf(ResourceNotFoundException.class)
+        .hasMessageContaining(id.toString());
+
+    verify(eventoRepository).findByIdWithTiposIngresso(id);
+  }
+
+  @Test
+  @DisplayName("Deve remover evento quando encontrado")
+  void removerEvento_shouldDelete_whenFound() {
     // Arrange
     UUID id = UUID.randomUUID();
     Evento evento = new Evento();
@@ -150,7 +160,6 @@ class EventoServiceTest {
 
     // Assert
     verify(eventoRepository).delete(evento);
-    verify(eventoProducer).enviarEventoRemovido(id);
   }
 
   @Test
@@ -167,20 +176,5 @@ class EventoServiceTest {
         .hasMessageContaining(id.toString());
 
     verify(eventoRepository).findById(id);
-  }
-
-  @Test
-  @DisplayName("Deve lançar ResourceNotFoundException quando o ID não existir")
-  void buscarEventoPorId_shouldThrowException_whenNotFound() {
-    // Arrange
-    UUID id = UUID.randomUUID();
-    when(eventoRepository.findByIdWithTiposIngresso(id)).thenReturn(Optional.empty());
-
-    // Act & Assert
-    assertThatThrownBy(() -> eventoService.buscarEventoPorId(id))
-        .isInstanceOf(ResourceNotFoundException.class)
-        .hasMessageContaining(id.toString());
-
-    verify(eventoRepository).findByIdWithTiposIngresso(id);
   }
 }

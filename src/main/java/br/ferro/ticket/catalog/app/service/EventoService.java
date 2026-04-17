@@ -50,14 +50,17 @@ public class EventoService {
   }
 
   @Transactional
-  @Caching(evict = {
-      @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#id"),
-      @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
-  })
+  @Caching(
+      evict = {
+        @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#id"),
+        @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
+      })
   public void removerEvento(UUID id) {
-    Evento evento = eventoRepository
-        .findById(id)
-        .orElseThrow(() -> new ResourceNotFoundException("Evento não encontrado com o ID: " + id));
+    Evento evento =
+        eventoRepository
+            .findById(id)
+            .orElseThrow(
+                () -> new ResourceNotFoundException("Evento não encontrado com o ID: " + id));
     eventoRepository.delete(evento);
   }
 }

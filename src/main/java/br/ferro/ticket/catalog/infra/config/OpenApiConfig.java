@@ -20,15 +20,15 @@ public class OpenApiConfig {
                 .title("TicketHigh — Catalog API")
                 .description(
                     """
-                    Microsserviço de catálogo de eventos e ingressos da plataforma TicketHigh.
+                                                Microsserviço de catálogo de eventos e ingressos da plataforma TicketHigh.
 
-                    Responsável por gerenciar o ciclo de vida de **Eventos** e seus **Tipos de Ingresso**,
-                    publicando eventos de domínio no Kafka após cada mutação.
+                                                Responsável por gerenciar o ciclo de vida de **Eventos** e seus **Tipos de Ingresso**,
+                                                publicando eventos de domínio no Kafka após cada mutação.
 
-                    ### Recursos disponíveis
-                    - **Eventos** — criação, listagem e consulta de shows, festivais e jogos
-                    - **Tipos de Ingresso** — setores com preço e quantidade disponível por evento
-                    """)
+                                                ### Recursos disponíveis
+                                                - **Eventos** — criação, listagem e consulta de shows, festivais e jogos
+                                                - **Tipos de Ingresso** — setores com preço e quantidade disponível por evento
+                                                """)
                 .version("v1.0.0")
                 .contact(new Contact().name("Felipe Ferro").email("felipeferro189@gmail.com"))
                 .license(
@@ -38,7 +38,7 @@ public class OpenApiConfig {
         .servers(
             List.of(
                 new Server()
-                    .url("http://localhost:8081")
+                    .url("http://localhost:8080")
                     .description("Ambiente de desenvolvimento local")));
   }
 }

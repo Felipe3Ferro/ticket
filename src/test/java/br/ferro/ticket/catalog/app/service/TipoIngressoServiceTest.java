@@ -13,7 +13,6 @@ import br.ferro.ticket.catalog.domain.entity.Evento;
 import br.ferro.ticket.catalog.domain.entity.TipoIngresso;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
 import br.ferro.ticket.catalog.domain.repository.TipoIngressoRepository;
-import br.ferro.ticket.catalog.infra.kafka.producer.TipoIngressoProducer;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -31,13 +30,12 @@ class TipoIngressoServiceTest {
   @Mock private TipoIngressoRepository tipoIngressoRepository;
   @Mock private EventoRepository eventoRepository;
   @Mock private TipoIngressoMapper tipoIngressoMapper;
-  @Mock private TipoIngressoProducer tipoIngressoProducer;
 
   @InjectMocks private TipoIngressoService tipoIngressoService;
 
   @Test
-  @DisplayName("Deve adicionar tipo de ingresso, salvar e publicar no Kafka quando evento existir")
-  void adicionar_shouldSaveAndProduceEvent_whenEventoExists() {
+  @DisplayName("Deve adicionar tipo de ingresso e salvar quando evento existir")
+  void adicionar_shouldSaveAndReturn_whenEventoExists() {
     // Arrange
     UUID eventoId = UUID.randomUUID();
     Evento evento = new Evento();
@@ -66,7 +64,6 @@ class TipoIngressoServiceTest {
 
     verify(eventoRepository).findById(eventoId);
     verify(tipoIngressoRepository).save(entity);
-    verify(tipoIngressoProducer).enviarTipoIngressoCriado(responseDTO);
   }
 
   @Test
