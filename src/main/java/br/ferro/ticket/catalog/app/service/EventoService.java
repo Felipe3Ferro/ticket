@@ -7,6 +7,8 @@ import br.ferro.ticket.catalog.app.mapper.EventoMapper;
 import br.ferro.ticket.catalog.domain.entity.Evento;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
 import br.ferro.ticket.catalog.infra.config.CacheConstants;
+import br.ferro.ticket.catalog.infra.config.KafkaTopics;
+import br.ferro.ticket.catalog.infra.messaging.EventoProducer;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +24,7 @@ public class EventoService {
 
   private final EventoRepository eventoRepository;
   private final EventoMapper eventoMapper;
+  private final EventoProducer eventoProducer;
 
   @Transactional
   @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
@@ -29,7 +32,11 @@ public class EventoService {
     Evento evento = eventoMapper.toEntity(eventoRequestDTO);
     evento.definirTiposIngresso(evento.getTiposIngresso());
     Evento eventoSalvo = eventoRepository.save(evento);
-    return eventoMapper.toResponseDTO(eventoSalvo);
+    EventoResponseDTO responseDTO = eventoMapper.toResponseDTO(eventoSalvo);
+
+    eventoProducer.enviar(KafkaTopics.EVENTO_CRIADO, responseDTO);
+
+    return responseDTO;
   }
 
   @Transactional(readOnly = true)
