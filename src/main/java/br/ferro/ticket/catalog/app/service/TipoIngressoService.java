@@ -59,6 +59,7 @@ public class TipoIngressoService {
   }
 
   @Transactional(readOnly = true)
+  @Cacheable(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId + '_' + #id")
   public TipoIngressoResponseDTO buscarPorId(UUID eventoId, UUID id) {
     return tipoIngressoRepository
         .findByIdAndEventoId(id, eventoId)
@@ -70,6 +71,7 @@ public class TipoIngressoService {
   @Transactional
   @Caching(
       evict = {
+        @CacheEvict(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId + '_' + #id"),
         @CacheEvict(value = CacheConstants.CACHE_TIPOS_INGRESSO, key = "#eventoId"),
         @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#eventoId"),
         @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
