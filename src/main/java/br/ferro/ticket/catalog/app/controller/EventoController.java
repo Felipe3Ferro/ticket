@@ -27,11 +27,10 @@ public class EventoController {
   public ResponseEntity<EventoResponseDTO> criarEvento(
       @Valid @RequestBody EventoRequestDTO eventoRequestDTO) {
     EventoResponseDTO eventoCriado = eventoService.criarEvento(eventoRequestDTO);
-    URI location =
-        ServletUriComponentsBuilder.fromCurrentRequest()
-            .path("/{id}")
-            .buildAndExpand(eventoCriado.id())
-            .toUri();
+    URI location = ServletUriComponentsBuilder.fromCurrentRequest()
+        .path("/{id}")
+        .buildAndExpand(eventoCriado.id())
+        .toUri();
     return ResponseEntity.created(location).body(eventoCriado);
   }
 
