@@ -247,3 +247,57 @@ Substituído por JacksonJsonSerializer compatível com Jackson 3.
 Cobre cenário feliz (201), validação inválida (400) e não encontrado (404).
 Usa @MockitoBean e tools.jackson conforme exigido pelo Spring Boot 4.
 ```
+
+---
+
+## 10. Padronização de Documentação (`docs/`)
+
+### Público e estilo
+- Escreva para **quem tem base técnica, mas não conhece aquele assunto** — não explique o
+  básico de programação, mas defina todo termo específico na primeira vez que aparecer
+- Texto **sucinto, técnico e direto**: frases curtas, sem introdução longa, sem repetir
+  o que o título já diz
+- Prefira tabela, lista e diagrama mermaid a parágrafos longos; use analogia só se ela
+  encurtar a explicação
+
+### Tamanho: leitura de 5 a 10 minutos
+- Cada arquivo deve ser lido em **5 a 10 minutos** (referência: ~150 a 250 linhas, contando
+  diagramas)
+- Um arquivo = **um assunto**. Se o arquivo passar disso ou começar a tratar um segundo
+  assunto, **pare e divida em outro arquivo** de 5 a 10 minutos, ligando os dois por link
+- Antes de aumentar um arquivo, pergunte: "isto cabe no mesmo assunto e no mesmo tempo de
+  leitura?" Se não, crie um novo
+
+### Sem duplicação
+- Cada informação vive em **um único arquivo**; nos demais, use link
+- Antes de escrever um conceito, procure se ele já existe em `docs/`
+- Separe **teoria geral** (vale para qualquer projeto, ex: `kafka-arquitetura-cluster.md`)
+  de **arquitetura do projeto** (`docs/arquitetura/`) e de **comandos** (cheatsheets)
+
+### Estrutura mínima de um arquivo
+1. Título + 1 ou 2 frases dizendo o que o arquivo cobre (e o que está em outro arquivo)
+2. Seções curtas, cada uma com um diagrama ou tabela quando houver mecanismo a mostrar
+3. Rodapé com links para os arquivos relacionados
+
+### `docs/arquitetura/` — visual primeiro, quase sem texto
+- Cada arquivo descreve **como uma parte do projeto funciona** (ex: `kafka.md`, `cache.md`)
+  e deve ser **entendido só olhando os diagramas mermaid**; o texto é apenas legenda
+- Texto no mínimo: 1 frase de contexto no topo e, por seção, no máximo 2 ou 3 linhas
+  destacando o ponto-chave que o diagrama não mostra
+- Escolha o diagrama pelo que quer mostrar:
+  - `flowchart` — componentes e onde vivem no código
+  - `sequenceDiagram` — ordem dos passos de um fluxo (ex: `POST /eventos` até o consumer)
+  - `flowchart` com ramificação — decisões (hit/miss, invalidação em cascata)
+- Dados que não são fluxo (configuração, mapa método → anotação, status do que está
+  conectado) vão em **tabela curta**, nunca em parágrafo
+- Descreva o **estado real do código**, com nomes reais de classes, tópicos e caches;
+  nada hipotético nem teoria geral (isso vai para a teoria geral, ex:
+  `kafka-arquitetura-cluster.md`) — termos novos podem ter glossário de 1 linha por termo
+- Sem trechos longos de código: mostre só o nome da classe ou da anotação no diagrama
+- Ao mudar o código descrito, atualize o diagrama na mesma alteração e confira a data de
+  referência no topo do arquivo
+
+### Manutenção
+- Todo arquivo novo ou removido deve ser refletido em `docs/00-LEIA-PRIMEIRO.md`
+- Ao mudar o código descrito, atualize o doc na mesma alteração; não deixe link quebrado
+- Não registre histórico de correções nem "o que mudou nesta sessão" — o git já faz isso
