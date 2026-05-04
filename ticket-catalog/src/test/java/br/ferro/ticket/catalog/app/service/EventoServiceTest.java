@@ -12,6 +12,8 @@ import br.ferro.ticket.catalog.app.exception.ResourceNotFoundException;
 import br.ferro.ticket.catalog.app.mapper.EventoMapper;
 import br.ferro.ticket.catalog.domain.entity.Evento;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
+import br.ferro.ticket.catalog.infra.config.KafkaTopics;
+import br.ferro.ticket.catalog.infra.messaging.OutboxPublisher;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -29,12 +31,13 @@ class EventoServiceTest {
 
   @Mock private EventoRepository eventoRepository;
   @Mock private EventoMapper eventoMapper;
+  @Mock private OutboxPublisher outboxPublisher;
 
   @InjectMocks private EventoService eventoService;
 
   @Test
-  @DisplayName("Deve criar um evento e salvar no repositório quando chamado com sucesso")
-  void criarEvento_shouldSaveAndReturn_whenSuccessful() {
+  @DisplayName("Deve salvar o evento e registrar o bilhete na outbox quando chamado com sucesso")
+  void criarEvento_shouldSaveAndRegisterOutbox_whenSuccessful() {
     // Arrange
     EventoRequestDTO requestDTO =
         new EventoRequestDTO(
@@ -71,6 +74,7 @@ class EventoServiceTest {
     assertThat(result.nome()).isEqualTo(requestDTO.nome());
 
     verify(eventoRepository).save(evento);
+    verify(outboxPublisher).registrar(KafkaTopics.EVENTO_CRIADO, responseDTO);
   }
 
   @Test

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class EventoProducer {
 
-  private final KafkaTemplate<String, String> kafkaTemplateTexto;
+  private final KafkaTemplate<String, String> kafkaTemplate;
 
   public CompletableFuture<SendResult<String, String>> enviar(
       String topico, UUID idMensagem, String mensagem) {
@@ -26,7 +26,7 @@ public class EventoProducer {
         .headers()
         .add(MensagemHeaders.ID_MENSAGEM, idMensagem.toString().getBytes(StandardCharsets.UTF_8));
 
-    return kafkaTemplateTexto
+    return kafkaTemplate
         .send(registro)
         .whenComplete(
             (result, ex) -> {

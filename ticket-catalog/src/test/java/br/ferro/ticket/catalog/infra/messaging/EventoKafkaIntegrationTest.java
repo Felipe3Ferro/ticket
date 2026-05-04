@@ -2,9 +2,13 @@ package br.ferro.ticket.catalog.infra.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.ferro.ticket.catalog.infra.config.MensagemHeaders;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
+import java.util.stream.StreamSupport;
 import org.apache.kafka.clients.consumer.ConsumerConfig;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.common.serialization.StringDeserializer;
@@ -49,12 +53,20 @@ class EventoKafkaIntegrationTest {
     var endOffsets = consumer.endOffsets(consumer.assignment());
     consumer.assignment().forEach(tp -> consumer.seek(tp, endOffsets.getOrDefault(tp, 0L)));
 
-    // Act
-    eventoProducer.enviar(TOPICO_EVENTO_CRIADO, mensagem);
+    var idMensagem = UUID.randomUUID();
 
-    // Assert
+    // Act
+    eventoProducer.enviar(TOPICO_EVENTO_CRIADO, idMensagem, mensagem);
+
+    // Assert — o JSON chega sem ser serializado de novo e o ID viaja no header
     var records = KafkaTestUtils.getRecords(consumer, Duration.ofSeconds(10));
-    assertThat(records).extracting(ConsumerRecord::value).contains(mensagem);
+    ConsumerRecord<String, String> recebido =
+        StreamSupport.stream(records.spliterator(), false)
+            .filter(r -> mensagem.equals(r.value()))
+            .findFirst()
+            .orElseThrow();
+    assertThat(recebido.headers().lastHeader(MensagemHeaders.ID_MENSAGEM).value())
+        .isEqualTo(idMensagem.toString().getBytes(StandardCharsets.UTF_8));
     consumer.close();
   }
 }

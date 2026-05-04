@@ -24,8 +24,9 @@ public class OutboxRelay {
 
   @Scheduled(fixedDelay = INTERVALO_MS)
   public void publicarPendentes() {
-    List<OutboxEvento> pendentes = outboxEventoRepository.findByEnviadoEmIsNullOrderByCriadoEmAsc(
-        PageRequest.ofSize(TAMANHO_LOTE));
+    List<OutboxEvento> pendentes =
+        outboxEventoRepository.findByEnviadoEmIsNullOrderByCriadoEmAsc(
+            PageRequest.ofSize(TAMANHO_LOTE));
     if (pendentes.isEmpty()) {
       return;
     }
