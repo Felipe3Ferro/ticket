@@ -1,26 +1,46 @@
-# ticket-catalog
+# TicketHigh
 
 ![Java](https://img.shields.io/badge/Java-21-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
 ![Spring Boot](https://img.shields.io/badge/Spring_Boot-4.0-6DB33F?style=for-the-badge&logo=spring-boot&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-316192?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-8-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Apache Kafka](https://img.shields.io/badge/Apache_Kafka-4.0-231F20?style=for-the-badge&logo=apache-kafka&logoColor=white)
-![Gradle](https://img.shields.io/badge/Gradle-8-02303A?style=for-the-badge&logo=gradle&logoColor=white)
+![Gradle](https://img.shields.io/badge/Gradle-9-02303A?style=for-the-badge&logo=gradle&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-Microsserviço de catálogo da plataforma **TicketHigh** — gerencia eventos e tipos de ingresso com foco em alta concorrência, arquitetura event-driven e cache de alta performance.
+Plataforma de venda de ingressos em microsserviços, com foco em alta concorrência,
+arquitetura event-driven e consistência entre serviços.
 
 ---
 
 ## Arquitetura
 
-```
-Request → Controller → Service → Repository → Kafka → Response
-                                     ↕
-                                   Redis
+```mermaid
+flowchart LR
+    Cliente -->|HTTP 8081| Catalog["ticket-catalog"]
+    Catalog --> CatalogDB[("ticketdb<br/>5432")]
+    Catalog <--> Redis[("Redis")]
+    Catalog -->|"Outbox → tickethigh.catalog.evento.criado"| Kafka{{"Kafka"}}
+    Kafka -->|"consumer idempotente"| Orders["ticket-orders"]
+    Orders --> OrdersDB[("ordersdb<br/>5433")]
 ```
 
-Cada operação de escrita publica um evento no Apache Kafka após a persistência confirmada. Leituras frequentes são servidas via cache Redis para minimizar carga no banco.
+- **Cada serviço tem seu próprio banco** e só se comunica com os outros via Kafka.
+- O catálogo publica com o **Outbox Pattern**: o evento e o bilhete de publicação são
+  gravados na mesma transação, e um relay os envia ao Kafka. Nada se perde nem é inventado.
+- A entrega é *at-least-once*, então o consumidor descarta duplicatas pelo header
+  `mensagem-id`.
+
+---
+
+## Serviços
+
+| Serviço | Pasta | Porta | Banco | Papel |
+|---|---|---|---|---|
+| `ticket-catalog` | [`ticket-catalog/`](ticket-catalog/) | 8081 | `ticketdb` (5432) | Eventos e tipos de ingresso; publica eventos |
+| `ticket-orders` | [`ticket-orders/`](ticket-orders/) | 8082 | `ordersdb` (5433) | Pedidos; v1 consome `evento.criado` |
+
+Cada serviço é um projeto Gradle independente, com seu próprio `gradlew`.
 
 ---
 
@@ -30,85 +50,51 @@ Cada operação de escrita publica um evento no Apache Kafka após a persistênc
 |-----------------|----------|-------------------------------------------|
 | Java            | 21       | Records, sealed classes, pattern matching |
 | Spring Boot     | 4.0      | Framework principal                       |
-| PostgreSQL      | 15       | Persistência relacional                   |
-| Redis           | 8        | Cache de leituras                         |
-| Apache Kafka    | 4.0      | Mensageria assíncrona (event-driven)      |
+| PostgreSQL      | 15       | Um banco por serviço                      |
+| Redis           | 8        | Cache de leituras (catálogo)              |
+| Apache Kafka    | 4.0      | Mensageria assíncrona entre serviços      |
 | Flyway          | —        | Migrations de banco de dados              |
 | MapStruct       | 1.6      | Mapeamento Entity ↔ DTO                   |
-| Gradle          | 8        | Build                                     |
+| Gradle          | 9        | Build (um wrapper por serviço)            |
 
 ---
 
-## Estrutura de pacotes
+## Como rodar
 
-```
-src/main/java/br/ferro/ticket/catalog/
-├── app/
-│   ├── controller/     # REST Controllers — apenas roteamento HTTP
-│   ├── dto/            # Records de entrada e saída (XxxRequestDTO, XxxResponseDTO)
-│   ├── exception/      # GlobalExceptionHandler + ErroResponse
-│   ├── mapper/         # Interfaces MapStruct
-│   └── service/        # Lógica de negócio, cache e publicação Kafka
-├── domain/
-│   ├── entity/         # Entidades JPA puras
-│   └── repository/     # Interfaces Spring Data JPA
-└── infra/
-    ├── config/         # Redis, CacheConstants, OpenAPI
-    ├── kafka/          # KafkaProducerConfig
-    └── messaging/      # Producers Kafka + KafkaTopics
-```
-
----
-
-## Pré-requisitos
-
-- Java 21
-- Docker e Docker Compose
-
----
-
-## Subindo a infraestrutura
+Pré-requisitos: Java 21, Docker e Docker Compose.
 
 ```bash
-docker compose up -d
+make infra-up      # Postgres (catalog e orders), Redis, Kafka, Prometheus, Grafana
+make catalog-dev   # ticket-catalog na porta 8081
+make orders-dev    # ticket-orders na porta 8082 (em outro terminal)
+make help          # todos os alvos
 ```
 
-| Serviço    | Porta | Descrição              |
-|------------|-------|------------------------|
-| PostgreSQL | 5432  | Banco de dados         |
-| Redis      | 6379  | Cache                  |
-| Kafka      | 9092  | Mensageria             |
-| Prometheus | 9090  | Coleta de métricas     |
-| Grafana    | 3000  | Dashboard de métricas  |
+| Infra | Porta | Descrição |
+|---|---|---|
+| PostgreSQL (catalog) | 5432 | `ticketdb` |
+| PostgreSQL (orders) | 5433 | `ordersdb` |
+| Redis | 6379 | Cache |
+| Kafka | 9092 | Mensageria |
+| Prometheus | 9090 | Coleta de métricas |
+| Grafana | 3000 | Dashboard de métricas |
 
 ---
 
-## Rodando a aplicação
+## API do `ticket-catalog`
 
-```bash
-./gradlew bootRun
-```
+Swagger UI com o serviço rodando: `http://localhost:8081/swagger-ui.html`
 
----
+### Eventos
 
-## API
-
-Documentação interativa disponível via Swagger UI com a aplicação rodando:
-
-```
-http://localhost:8081/swagger-ui.html
-```
-
-### Eventos — `GET | POST | DELETE`
-
-| Método   | Endpoint                  | Descrição              | Status     |
-|----------|---------------------------|------------------------|------------|
+| Método   | Endpoint                  | Descrição              | Status      |
+|----------|---------------------------|------------------------|-------------|
 | `POST`   | `/api/v1/eventos`         | Cadastrar evento       | `201`       |
 | `GET`    | `/api/v1/eventos`         | Listar eventos         | `200`       |
 | `GET`    | `/api/v1/eventos/{id}`    | Buscar evento por ID   | `200 / 404` |
 | `DELETE` | `/api/v1/eventos/{id}`    | Remover evento         | `204 / 404` |
 
-### Tipos de Ingresso — `GET | POST | DELETE`
+### Tipos de Ingresso
 
 | Método   | Endpoint                                        | Descrição                       | Status      |
 |----------|-------------------------------------------------|---------------------------------|-------------|
@@ -121,53 +107,25 @@ http://localhost:8081/swagger-ui.html
 
 ## Tópicos Kafka
 
-| Tópico                                   | Publicado quando               |
-|------------------------------------------|--------------------------------|
-| `tickethigh.catalog.evento.criado`       | Ao cadastrar um evento         |
-| `tickethigh.catalog.evento.removido`     | Ao remover um evento           |
-| `tickethigh.catalog.tipo-ingresso.criado`| Ao cadastrar um tipo de ingresso |
+| Tópico | Produtor | Consumidor | Publicado quando |
+|---|---|---|---|
+| `tickethigh.catalog.evento.criado` | `ticket-catalog` (via Outbox) | `ticket-orders` | Ao cadastrar um evento |
 
 ---
 
 ## Testes
 
 ```bash
-# Executa todos os testes
-./gradlew test
-
-# Verifica formatação
-./gradlew spotlessCheck
-
-# Corrige formatação
-./gradlew spotlessApply
+make test-all                                   # todos os serviços
+cd ticket-catalog && ./gradlew spotlessCheck    # verifica formatação
+cd ticket-catalog && ./gradlew spotlessApply    # corrige formatação
 ```
 
 ---
 
-## Migrations
+## Documentação
 
-Scripts em `src/main/resources/db/migration` seguindo o padrão Flyway:
+Comece por [`docs/00-LEIA-PRIMEIRO.md`](docs/00-LEIA-PRIMEIRO.md): arquitetura de cada
+serviço, problemas estudados (dual-write, acoplamento, leitura sob carga) e teoria de Kafka.
 
-```
-V{n}__{descricao_da_alteracao}.sql
-```
-
-O Hibernate está configurado com `ddl-auto: validate` — toda alteração estrutural no banco obrigatoriamente passa por uma migration.
-
----
-
-## Convenção de commits
-
-```
-<gitmoji> <tipo>(<escopo>): <título em português no imperativo>
-```
-
-| Tipo       | Gitmoji | Quando usar                              |
-|------------|---------|------------------------------------------|
-| `feat`     | ✨       | Nova funcionalidade                      |
-| `fix`      | 🐛       | Correção de bug                          |
-| `refactor` | ♻️       | Refatoração sem mudança de comportamento |
-| `test`     | ✅       | Adição ou correção de testes             |
-| `docs`     | 📝       | Documentação                             |
-| `chore`    | 🔧       | Configuração, build, dependências        |
-| `perf`     | ⚡       | Melhoria de performance                  |
+As regras de código e de commits estão no [`CLAUDE.md`](CLAUDE.md).

@@ -1,13 +1,34 @@
 # Por onde começar a ler os docs
 
-Leitura total: cerca de 10 minutos para entender o projeto (itens 1 e 2). O resto é
+Leitura total: cerca de 15 minutos para entender a plataforma (itens 1 a 3). O resto é
 consulta. Cada informação vive em **um único arquivo** — antes de explicar um conceito,
 procure se ele já existe e coloque um link.
 
+A pasta `docs/` é da plataforma inteira. A arquitetura de cada serviço fica em
+`arquitetura/{servico}/`.
+
+## Arquitetura dos serviços
+
 | # | Arquivo | Para quê |
 |---|---------|----------|
-| 1 | [`arquitetura/kafka.md`](arquitetura/kafka.md) | Como o projeto usa Kafka: componentes, fluxo do `POST /eventos` até o consumer, serialização e o que está (ou não) conectado. |
-| 2 | [`arquitetura/cache.md`](arquitetura/cache.md) | Como o projeto usa Redis: `@Cacheable`/`@CacheEvict`, TTLs, chaves e invalidação em cascata. |
-| 3 | [`kafka-arquitetura-cluster.md`](kafka-arquitetura-cluster.md) | Teoria geral de Kafka (sem relação com o projeto): consulte quando surgir um termo desconhecido. |
-| 4 | [`kafka-cheatsheet.md`](kafka-cheatsheet.md) | Comandos prontos para rodar no container (`ticket-kafka-1`). |
-| 5 | [`guia-logs-spring-boot.md`](guia-logs-spring-boot.md) | Como ler uma linha de log do Spring Boot, com exemplos do projeto. |
+| 1 | [`arquitetura/ticket-catalog/outbox.md`](arquitetura/ticket-catalog/outbox.md) | Como o catálogo publica eventos sem dual-write: tabela `outbox_eventos`, `OutboxPublisher` e `OutboxRelay`. |
+| 2 | [`arquitetura/ticket-catalog/kafka.md`](arquitetura/ticket-catalog/kafka.md) | Como o catálogo usa Kafka: producer, header `mensagem-id`, serialização única e o que está (ou não) conectado. |
+| 3 | [`arquitetura/ticket-catalog/cache.md`](arquitetura/ticket-catalog/cache.md) | Como o catálogo usa Redis: `@Cacheable`/`@CacheEvict`, TTLs, chaves e invalidação em cascata. |
+
+## Problemas estudados
+
+O problema, o porquê e a ideia da solução, sem depender da tecnologia.
+
+| Arquivo | Problema |
+|---------|----------|
+| [`problemas/PROBLEMA_DUAL_WRITE.md`](problemas/PROBLEMA_DUAL_WRITE.md) | Gravar em banco e Kafka sem transação em comum: evento perdido e evento fantasma. |
+| [`problemas/PROBLEMA_ACOPLAMENTO_ENTRE_SERVICOS.md`](problemas/PROBLEMA_ACOPLAMENTO_ENTRE_SERVICOS.md) | Por que serviços se comunicam por eventos e não chamando uns aos outros. |
+| [`problemas/PROBLEMA_LEITURA_SOB_CARGA.md`](problemas/PROBLEMA_LEITURA_SOB_CARGA.md) | Leituras repetidas sob alta carga e o preço do cache. |
+
+## Teoria geral e consulta
+
+| Arquivo | Para quê |
+|---------|----------|
+| [`kafka-arquitetura-cluster.md`](kafka-arquitetura-cluster.md) | Teoria geral de Kafka (sem relação com o projeto): consulte quando surgir um termo desconhecido. |
+| [`kafka-cheatsheet.md`](kafka-cheatsheet.md) | Comandos prontos para rodar no container (`ticket-kafka-1`). |
+| [`guia-logs-spring-boot.md`](guia-logs-spring-boot.md) | Como ler uma linha de log do Spring Boot, com exemplos do projeto. |

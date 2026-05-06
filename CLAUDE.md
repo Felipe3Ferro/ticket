@@ -1,18 +1,34 @@
-# CLAUDE.md — TicketHigh: `ticket-catalog` Microsserviço
+# CLAUDE.md — TicketHigh: Plataforma
 
-## 1. Contexto de Negócio
+Regras comuns a **todos** os microsserviços deste repositório. O contexto de cada serviço
+(negócio, pacotes, portas, banco) fica no `CLAUDE.md` da pasta dele:
 
-Este serviço é o **microsserviço de catálogo** da plataforma **TicketHigh**, uma plataforma
-de venda de ingressos projetada para suportar altíssima concorrência. Toda decisão de código
-deve priorizar consistência arquitetural, performance sob carga e rastreabilidade de eventos.
+- [`ticket-catalog/CLAUDE.md`](ticket-catalog/CLAUDE.md) — catálogo de eventos e tipos de ingresso
+- [`ticket-orders/CLAUDE.md`](ticket-orders/CLAUDE.md) — pedidos (v1: consome eventos do catálogo)
 
-Entidades centrais:
+---
 
-- `Event` — representa um show, festival ou jogo. Possui capacidade máxima, data e local.
-- `Batch` / `Ticket` — lotes de ingressos vinculados a um evento, com preço e quantidade.
+## 1. Plataforma e Serviços
 
-> ⚠️ **Foco crítico:** evite queries N+1 a todo custo. Use fetch joins onde necessário.
-> A alta concorrência é o cenário de produção — otimize sempre para leitura em escala.
+A **TicketHigh** é uma plataforma de venda de ingressos projetada para suportar altíssima
+concorrência. Toda decisão de código deve priorizar consistência arquitetural, performance
+sob carga e rastreabilidade de eventos.
+
+| Serviço          | Pasta             | Porta | Banco (porta)        | Papel no Kafka         |
+|------------------|-------------------|-------|----------------------|------------------------|
+| `ticket-catalog` | `ticket-catalog/` | 8081  | `ticketdb` (5432)    | Produtor (via Outbox)  |
+| `ticket-orders`  | `ticket-orders/`  | 8082  | `ordersdb` (5433)    | Consumidor idempotente |
+
+### Regras entre serviços
+- **Cada serviço é um projeto independente**: seu próprio `gradlew`, `build.gradle` e deploy.
+  Nada de build compartilhado
+- **Cada serviço é dono do seu banco** (database per service). Um serviço **nunca** lê ou
+  escreve no banco de outro
+- **Serviços não compartilham código.** O contrato entre eles (nome do tópico, header
+  `mensagem-id`, formato JSON do payload) é **duplicado como constante** em cada serviço
+  (`KafkaTopics`, `MensagemHeaders`). Mudar o contrato exige mudar os dois lados
+- Comunicação entre serviços: **somente via Kafka** (assíncrona)
+- A infraestrutura compartilhada sobe pelo `docker-compose.yml` da raiz (`make infra-up`)
 
 ---
 
@@ -22,19 +38,19 @@ Entidades centrais:
 |---------------------------------|----------------------------------------------------------------|
 | Java                            | 21 — use records, sealed classes e pattern matching            |
 | Spring Boot                     | 4.0.3 — atenção às novas especificações de autoconfiguração    |
-| Banco de Dados                  | PostgreSQL                                                     |
-| Cache                           | Redis (`@Cacheable`, `@CacheEvict`)                            |
-| Mensageria                      | Apache Kafka (`KafkaTemplate` + `JacksonJsonSerializer`)       |
+| Banco de Dados                  | PostgreSQL (um por serviço)                                    |
+| Cache                           | Redis (`@Cacheable`, `@CacheEvict`) — nos serviços que precisam |
+| Mensageria                      | Apache Kafka (`KafkaTemplate`, Outbox Pattern)                 |
 | Observabilidade                 | Micrometer + Prometheus + Grafana + Spring Actuator            |
-| Migrations                      | Flyway (`src/main/resources/db/migration`)                     |
+| Migrations                      | Flyway (`src/main/resources/db/migration` de cada serviço)     |
 | Mapeamento                      | MapStruct + Lombok                                             |
-| Build                           | Gradle                                                         |
+| Build                           | Gradle (um wrapper por serviço)                                |
 
 ---
 
 ## 3. Estrutura de Pacotes (Canônica)
 ```
-com.tickethigh.catalog
+br.ferro.ticket.{servico}
 ├── app/
 │   ├── controller/       # REST Controllers (@RestController)
 │   ├── dto/              # Records: XxxRequestDTO, XxxResponseDTO
@@ -45,7 +61,7 @@ com.tickethigh.catalog
 │   ├── entity/           # Entidades JPA puras (sem lógica de infraestrutura)
 │   └── repository/       # Interfaces Spring Data JPA
 └── infra/
-    ├── messaging/        # Producers e Consumers Kafka
+    ├── messaging/        # Producers, Consumers, Outbox
     └── config/           # Beans de configuração (Redis, Kafka, Micrometer, etc.)
 ```
 
@@ -73,10 +89,18 @@ record ErroResponse(LocalDateTime timestamp, Integer status, String message, Lis
 
 ### 4.4 Mensageria — Event-Driven
 - Criar ou alterar recursos-chave **obrigatoriamente** publica no Kafka
-- Use `KafkaTemplate.send(...).whenComplete((result, ex) -> { ... })` para confirmar entrega
+- **Publicação via Outbox Pattern**: o service grava o bilhete na tabela `outbox_eventos`
+  **na mesma transação** do dado de negócio; o relay (`@Scheduled`) publica e só marca
+  `enviado_em` após a confirmação do broker. Nunca chame o Kafka direto do service
+  (ver `docs/problemas/PROBLEMA_DUAL_WRITE.md`)
 - Tópicos devem ser constantes definidas em `KafkaTopics` — nunca strings literais
 - Payload das mensagens: DTOs serializados como JSON — **nunca** entidades JPA
-- Serializer obrigatório: `JacksonJsonSerializer` (`JsonSerializer` está deprecated desde Kafka 4.0)
+- O payload é serializado **uma única vez** (no registro da outbox, com `tools.jackson`) e
+  enviado como texto com `StringSerializer`. Para serializar objetos direto no Kafka, use
+  `JacksonJsonSerializer` (`JsonSerializer` está deprecated desde Kafka 4.0)
+- O ID do bilhete viaja no header `mensagem-id` (`MensagemHeaders.ID_MENSAGEM`)
+- **Todo consumer é idempotente**: a entrega é at-least-once, então a mesma mensagem pode
+  chegar mais de uma vez
 
 ### 4.5 Banco de Dados
 - `ddl-auto: validate` — o Hibernate **não altera** o esquema, apenas valida
@@ -102,7 +126,7 @@ record ErroResponse(LocalDateTime timestamp, Integer status, String message, Lis
 | Response DTO          | `{Recurso}ResponseDTO`                | `EventoResponseDTO`                  |
 | Entidade JPA          | `{Recurso}` (sem sufixo)              | `Evento`                             |
 | Migration Flyway      | `V{n}__{acao_recurso}.sql`            | `V3__add_capacity_to_evento.sql`     |
-| Tópico Kafka          | `tickethigh.catalog.{recurso}.{acao}` | `tickethigh.catalog.evento.criado`   |
+| Tópico Kafka          | `tickethigh.{servico}.{recurso}.{acao}` | `tickethigh.catalog.evento.criado` |
 | Constantes de Cache   | `UPPER_SNAKE_CASE` em `CacheConstants`| `CACHE_EVENTOS`                      |
 | Tabelas SQL           | `snake_case` no plural                | `eventos`, `lotes_ingresso`          |
 
@@ -112,15 +136,19 @@ record ErroResponse(LocalDateTime timestamp, Integer status, String message, Lis
 ```
 Request HTTP
     → Controller (valida DTO com jakarta.validation)
-    → Service (lógica de negócio, cache, publica no Kafka)
+    → Service (lógica de negócio, cache)
     → Repository (persistência via Spring Data JPA)
-    → Kafka (publicado via whenComplete após persistência confirmada)
+    → OutboxPublisher (bilhete na outbox, mesma transação)
     → Mapper (Entity → ResponseDTO via MapStruct)
     → Response HTTP
+
+Em segundo plano:
+    OutboxRelay (@Scheduled) → Kafka → marca enviado_em após confirmação
+    Consumer do outro serviço → descarta duplicatas pelo header mensagem-id
 ```
 
-> Kafka é publicado **após** persistência confirmada, dentro do service,
-> usando `whenComplete` para tratar sucesso e falha de forma assíncrona.
+> O service **não fala com o Kafka**: ele só grava o bilhete. Quem publica é o relay,
+> fora da requisição, por isso a resposta HTTP nunca espera o broker.
 
 ---
 
@@ -168,13 +196,14 @@ void nomeDoMetodo_shouldReturnX_whenY() { ... }
 class EventoServiceTest {
     @Mock private EventoRepository eventoRepository;
     @Mock private EventoMapper eventoMapper;
-    @Mock private EventoProducer eventoProducer;
+    @Mock private OutboxPublisher outboxPublisher;
     @InjectMocks private EventoService eventoService;
 }
 ```
 
 - Zero Spring context — apenas Mockito puro
-- Verificar obrigatoriamente: `verify(repository).save(...)` e `verify(producer).enviar(...)`
+- Verificar obrigatoriamente: `verify(repository).save(...)` e
+  `verify(outboxPublisher).registrar(...)`
 
 ### 7.3 Pirâmide de Testes
 ```
@@ -203,6 +232,8 @@ class EventoServiceTest {
 | `Optional.get()` sem verificação      | Causa `NoSuchElementException` em runtime           | Usar `orElseThrow` com exceção de domínio |
 | `System.out.println`                  | Sem rastreabilidade em produção                     | Usar `@Slf4j` com `log.info/warn/error` |
 | Queries N+1                           | Destrói performance em alta concorrência            | Usar fetch joins ou `@EntityGraph` |
+| Chamar o Kafka dentro do service      | Dual-write: perde ou inventa eventos                | Gravar na outbox (`OutboxPublisher`) |
+| Código compartilhado entre serviços   | Acopla deploys e versões                            | Duplicar o contrato como constante |
 
 ---
 
@@ -214,6 +245,8 @@ class EventoServiceTest {
 
 <corpo explicando o PORQUÊ da mudança — obrigatório para feat e fix>
 ```
+
+O escopo pode ser o serviço (`catalog`, `orders`) ou o assunto (`kafka`, `outbox`).
 
 ### Tipos e Gitmojis
 
@@ -251,6 +284,9 @@ Usa @MockitoBean e tools.jackson conforme exigido pelo Spring Boot 4.
 ---
 
 ## 10. Padronização de Documentação (`docs/`)
+
+A pasta `docs/` fica na **raiz** e é da plataforma inteira. A arquitetura de cada serviço
+fica em `docs/arquitetura/{servico}/`.
 
 ### Público e estilo
 - Escreva para **quem tem base técnica, mas não conhece aquele assunto** — não explique o

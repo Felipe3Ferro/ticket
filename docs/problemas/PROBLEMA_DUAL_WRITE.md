@@ -1,7 +1,7 @@
 # Problema: Dual-write (gravar em dois sistemas sem transação em comum)
 
-Estado: **problema presente no código hoje** (2026-10-20). A solução está em
-[../arquitetura/outbox.md](../arquitetura/outbox.md).
+Estado: **resolvido com o Outbox Pattern** (2026-10-21). A solução está em
+[../arquitetura/ticket-catalog/outbox.md](../arquitetura/ticket-catalog/outbox.md).
 
 ---
 
@@ -129,4 +129,4 @@ Só troca um defeito pelo outro:
 Gravar em **um sistema só**: o evento e um "bilhete" (`avisar o Kafka`) entram no
 PostgreSQL na mesma transação. Outro processo lê os bilhetes e publica no Kafka. O custo
 é aceitar **duplicatas** (at-least-once), tratadas com idempotência no consumer.
-Detalhes em [../arquitetura/outbox.md](../arquitetura/outbox.md).
+Detalhes em [../arquitetura/ticket-catalog/outbox.md](../arquitetura/ticket-catalog/outbox.md).

@@ -1,32 +1,43 @@
-.PHONY: dev test watch rebuild help
+.PHONY: help infra-up infra-down catalog-dev orders-dev catalog-test orders-test test-all clean
 
 help:
-	@echo "Available targets:"
-	@echo "  make dev       - Run the application (bootRun)"
-	@echo "  make test      - Run tests"
-	@echo "  make watch     - Watch for changes and rebuild continuously"
-	@echo "  make rebuild   - Clean build and run the application"
-	@echo "  make clean     - Clean build artifacts"
+	@echo "Infra (docker compose):"
+	@echo "  make infra-up      - Sobe Postgres (catalog e orders), Redis, Kafka, Prometheus e Grafana"
+	@echo "  make infra-down    - Derruba a infra (os volumes são mantidos)"
+	@echo ""
+	@echo "Serviços:"
+	@echo "  make catalog-dev   - Roda o ticket-catalog (porta 8081)"
+	@echo "  make orders-dev    - Roda o ticket-orders (porta 8082)"
+	@echo ""
+	@echo "Testes:"
+	@echo "  make catalog-test  - Testes do ticket-catalog"
+	@echo "  make orders-test   - Testes do ticket-orders"
+	@echo "  make test-all      - Testes de todos os serviços"
+	@echo ""
+	@echo "  make clean         - Limpa os artefatos de build de todos os serviços"
 
-dev:
-	./gradlew bootRun
+infra-up:
+	docker compose up -d
 
-test:
-	./gradlew test
+infra-down:
+	docker compose down
 
-watch:
-	@echo "Watching for changes and rebuilding..."
-	@while true; do \
-		inotifywait -r -e modify src/ build.gradle && \
-		./gradlew build --quiet && \
-		echo "✓ Build successful at $$(date '+%H:%M:%S')"; \
-	done
+catalog-dev:
+	cd ticket-catalog && ./gradlew bootRun
 
-rebuild: clean
-	./gradlew build
-	./gradlew bootRun
+orders-dev:
+	cd ticket-orders && ./gradlew bootRun
+
+catalog-test:
+	cd ticket-catalog && ./gradlew test
+
+orders-test:
+	cd ticket-orders && ./gradlew test
+
+test-all: catalog-test orders-test
 
 clean:
-	./gradlew clean
+	cd ticket-catalog && ./gradlew clean
+	cd ticket-orders && ./gradlew clean
 
 .DEFAULT_GOAL := help

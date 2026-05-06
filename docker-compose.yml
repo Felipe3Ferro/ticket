@@ -10,6 +10,18 @@ services:
     ports:
       - "5432:5432"
 
+  # Banco próprio do ticket-orders: cada serviço é dono dos seus dados (database per service).
+  postgres-orders:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: myuser
+      POSTGRES_PASSWORD: mypassword
+      POSTGRES_DB: ordersdb
+    volumes:
+      - orders-db-data:/var/lib/postgresql/data
+    ports:
+      - "5433:5432"
+
   redis:
     image: redis:8-alpine
     ports:
@@ -61,4 +73,5 @@ services:
 
 volumes:
   db-data:
+  orders-db-data:
   prom-data:

@@ -1,7 +1,7 @@
 # Problema: Acoplamento entre serviços
 
 Estado: **solução parcial** (2026-10-20). Detalhes de implementação em
-[../arquitetura/kafka.md](../arquitetura/kafka.md).
+[../arquitetura/ticket-catalog/kafka.md](../arquitetura/ticket-catalog/kafka.md).
 
 ---
 
@@ -52,6 +52,6 @@ assíncrono.
 | Item | Estado |
 |---|---|
 | Só `criarEvento` publica; remoção e tipos de ingresso não publicam | Não tratado |
-| O consumer só registra em log, ninguém reage de verdade | Não tratado |
+| Consumer no `ticket-orders` (idempotente) | Em construção |
 | Tratamento de mensagens que falham (dead-letter) | Não configurado |
-| Consistência banco ↔ publicação | Estudando (Outbox) |
+| Consistência banco ↔ publicação | Resolvido (Outbox) |

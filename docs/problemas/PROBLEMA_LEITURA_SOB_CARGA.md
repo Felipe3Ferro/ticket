@@ -1,7 +1,7 @@
 # Problema: Leitura repetida sob alta carga (e o preço de resolvê-la)
 
 Estado: **parcialmente resolvido** (2026-10-20). Detalhes de implementação em
-[../arquitetura/cache.md](../arquitetura/cache.md).
+[../arquitetura/ticket-catalog/cache.md](../arquitetura/ticket-catalog/cache.md).
 
 ---
 
