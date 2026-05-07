@@ -22,7 +22,8 @@ services:
     ports:
       - "5433:5432"
 
-  redis:
+  # Cache do ticket-catalog. Cada serviço que precisar de cache terá o seu.
+  redis-catalog:
     image: redis:8-alpine
     ports:
       - "6379:6379"
