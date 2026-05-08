@@ -26,14 +26,26 @@ estoque virão nas próximas versões.
 ```
 br.ferro.ticket.orders
 ├── app/
-│   └── service/          # Lógica de negócio (a criar)
+│   └── service/          # EventoService (@Transactional: registra o ID + processa)
 ├── domain/
-│   ├── entity/           # Entidades JPA (a criar)
-│   └── repository/       # Interfaces Spring Data JPA (a criar)
+│   ├── entity/           # MensagemProcessada
+│   └── repository/       # MensagemProcessadaRepository (INSERT ... ON CONFLICT DO NOTHING)
 └── infra/
-    ├── messaging/        # Consumers Kafka (a criar)
+    ├── messaging/        # EventoCriadoConsumer (só lê header/payload e delega ao service)
     └── config/           # KafkaTopics, MensagemHeaders (contrato com o catálogo)
 ```
+
+### Regras do consumer idempotente
+- O registro do ID em `mensagens_processadas` e o processamento ficam **na mesma
+  transação** (`@Transactional` no service). Se o processamento falhar, o rollback apaga o
+  ID e a próxima entrega processa de verdade
+- Detectar duplicata com `INSERT ... ON CONFLICT DO NOTHING` (retorno `0`), **nunca**
+  capturando `DataIntegrityViolationException`: no PostgreSQL o erro aborta a transação
+- Nunca use `save()` para registrar o ID: com ID preenchido ele faz merge (UPDATE) e a
+  chave primária não barra a duplicata
+- O consumer (`infra/messaging`) não acessa repository: só traduz a mensagem e chama o service
+- Dependência Kafka: `spring-boot-starter-kafka`. No Spring Boot 4, só `spring-kafka` não
+  ativa a autoconfiguração e o `@KafkaListener` é **ignorado em silêncio**
 
 `KafkaTopics` e `MensagemHeaders` são **cópias** do contrato do `ticket-catalog`. Serviços
 não compartilham código; se o contrato mudar, os dois lados mudam juntos.
