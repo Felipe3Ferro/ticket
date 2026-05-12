@@ -52,6 +52,6 @@ assíncrono.
 | Item | Estado |
 |---|---|
 | Só `criarEvento` publica; remoção e tipos de ingresso não publicam | Não tratado |
-| Consumer no `ticket-orders` (idempotente) | Em construção |
+| Consumer no `ticket-orders` (idempotente) | Resolvido (ver [PROBLEMA_IDEMPOTENCIA_NO_CONSUMIDOR.md](PROBLEMA_IDEMPOTENCIA_NO_CONSUMIDOR.md)) |
 | Tratamento de mensagens que falham (dead-letter) | Não configurado |
 | Consistência banco ↔ publicação | Resolvido (Outbox) |

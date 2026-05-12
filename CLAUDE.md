@@ -234,6 +234,8 @@ class EventoServiceTest {
 | Queries N+1                           | Destrói performance em alta concorrência            | Usar fetch joins ou `@EntityGraph` |
 | Chamar o Kafka dentro do service      | Dual-write: perde ou inventa eventos                | Gravar na outbox (`OutboxPublisher`) |
 | Código compartilhado entre serviços   | Acopla deploys e versões                            | Duplicar o contrato como constante |
+| `spring-kafka` sem starter (Boot 4)   | Sem autoconfiguração: `@KafkaListener` ignorado em silêncio | `spring-boot-starter-kafka` |
+| Marcar "já processei" fora da transação do processamento | Falha no processamento vira duplicata descartada: evento perdido | Registro do ID + processamento no mesmo `@Transactional` |
 
 ---
 
