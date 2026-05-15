@@ -32,6 +32,12 @@ services:
     image: apache/kafka:4.0.2
     ports:
       - "9092:9092"
+    # A imagem declara estas 3 pastas como VOLUME; sem montar um volume nomeado,
+    # o Docker cria volumes anônimos (nome = hash) a cada container recriado.
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+      - kafka-secrets:/etc/kafka/secrets
+      - kafka-config:/mnt/shared/config
     environment:
       # KRaft (sem Zookeeper)
       KAFKA_NODE_ID: 1
@@ -72,7 +78,18 @@ services:
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Admin
 
+# "name" fixa o nome real do volume no Docker. Sem ele, o Compose usa
+# "<pasta>_<chave>" (ex: ticket_db-data), que muda se a pasta for renomeada.
 volumes:
   db-data:
+    name: tickethigh-catalog-db-data
   orders-db-data:
+    name: tickethigh-orders-db-data
   prom-data:
+    name: tickethigh-prometheus-data
+  kafka-data:
+    name: tickethigh-kafka-data
+  kafka-secrets:
+    name: tickethigh-kafka-secrets
+  kafka-config:
+    name: tickethigh-kafka-config
