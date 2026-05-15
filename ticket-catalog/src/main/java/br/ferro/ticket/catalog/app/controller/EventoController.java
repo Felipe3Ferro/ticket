@@ -44,14 +44,14 @@ public class EventoController {
 
   @Operation(summary = "Buscar evento por ID")
   @GetMapping("/{id}")
-  public ResponseEntity<EventoResponseDTO> buscarEventoPorId(@PathVariable UUID id) {
+  public ResponseEntity<EventoResponseDTO> buscarEventoPorId(@PathVariable("id") UUID id) {
     EventoResponseDTO evento = eventoService.buscarEventoPorId(id);
     return ResponseEntity.ok(evento);
   }
 
   @Operation(summary = "Remover evento")
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> removerEvento(@PathVariable UUID id) {
+  public ResponseEntity<Void> removerEvento(@PathVariable("id") UUID id) {
     eventoService.removerEvento(id);
     return ResponseEntity.noContent().build();
   }

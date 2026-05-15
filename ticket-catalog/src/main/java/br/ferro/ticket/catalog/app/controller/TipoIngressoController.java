@@ -25,7 +25,8 @@ public class TipoIngressoController {
   @Operation(summary = "Adicionar tipo de ingresso a um evento")
   @PostMapping
   public ResponseEntity<TipoIngressoResponseDTO> adicionar(
-      @PathVariable UUID eventoId, @Valid @RequestBody TipoIngressoRequestDTO requestDTO) {
+      @PathVariable("eventoId") UUID eventoId,
+      @Valid @RequestBody TipoIngressoRequestDTO requestDTO) {
     TipoIngressoResponseDTO criado = tipoIngressoService.adicionar(eventoId, requestDTO);
     URI location =
         ServletUriComponentsBuilder.fromCurrentRequest()
@@ -37,20 +38,22 @@ public class TipoIngressoController {
 
   @Operation(summary = "Listar tipos de ingresso de um evento")
   @GetMapping
-  public ResponseEntity<List<TipoIngressoResponseDTO>> listar(@PathVariable UUID eventoId) {
+  public ResponseEntity<List<TipoIngressoResponseDTO>> listar(
+      @PathVariable("eventoId") UUID eventoId) {
     return ResponseEntity.ok(tipoIngressoService.listarPorEvento(eventoId));
   }
 
   @Operation(summary = "Buscar tipo de ingresso por ID")
   @GetMapping("/{id}")
   public ResponseEntity<TipoIngressoResponseDTO> buscarPorId(
-      @PathVariable UUID eventoId, @PathVariable UUID id) {
+      @PathVariable("eventoId") UUID eventoId, @PathVariable("id") UUID id) {
     return ResponseEntity.ok(tipoIngressoService.buscarPorId(eventoId, id));
   }
 
   @Operation(summary = "Remover tipo de ingresso")
   @DeleteMapping("/{id}")
-  public ResponseEntity<Void> remover(@PathVariable UUID eventoId, @PathVariable UUID id) {
+  public ResponseEntity<Void> remover(
+      @PathVariable("eventoId") UUID eventoId, @PathVariable("id") UUID id) {
     tipoIngressoService.remover(eventoId, id);
     return ResponseEntity.noContent().build();
   }
