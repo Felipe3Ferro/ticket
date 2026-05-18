@@ -18,7 +18,7 @@ spring:
   jpa:
     hibernate:
       ddl-auto: none #validate, update, create, create-drop
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
