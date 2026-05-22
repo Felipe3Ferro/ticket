@@ -7,6 +7,12 @@ procure se ele já existe e coloque um link.
 A pasta `docs/` é da plataforma inteira. A arquitetura de cada serviço fica em
 `arquitetura/{servico}/`.
 
+## Roteiro
+
+| Arquivo | Para quê |
+|---------|----------|
+| [`roteiro-proximas-etapas.md`](roteiro-proximas-etapas.md) | Próximas etapas do projeto, passo a passo: estoque atômico, pedido, saga, métricas, carga. |
+
 ## Arquitetura dos serviços
 
 | # | Arquivo | Para quê |
@@ -34,3 +40,4 @@ O problema, o porquê e a ideia da solução, sem depender da tecnologia.
 | [`kafka-arquitetura-cluster.md`](kafka-arquitetura-cluster.md) | Teoria geral de Kafka (sem relação com o projeto): consulte quando surgir um termo desconhecido. |
 | [`kafka-cheatsheet.md`](kafka-cheatsheet.md) | Comandos prontos para rodar no container (`ticket-kafka-1`). |
 | [`guia-logs-spring-boot.md`](guia-logs-spring-boot.md) | Como ler uma linha de log do Spring Boot, com exemplos do projeto. |
+| [`guia-laboratorio-consumer.md`](guia-laboratorio-consumer.md) | Roteiro prático: subir tudo, provocar duplicata e falha (`SIMULAR_FALHA`) e observar retentativas e DLT. |
