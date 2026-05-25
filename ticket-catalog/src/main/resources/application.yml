@@ -40,8 +40,10 @@ spring:
 
 logging:
   level:
-    org.springframework.kafka: DEBUG
-    org.springframework.boot.autoconfigure.kafka: DEBUG
+    root: INFO
+    br.ferro.ticket: INFO
+    org.apache.kafka: WARN
+    org.springframework.kafka: WARN
 
 springdoc:
   swagger-ui:
