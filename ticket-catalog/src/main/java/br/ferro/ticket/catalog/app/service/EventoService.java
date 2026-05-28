@@ -68,6 +68,12 @@ public class EventoService {
             .findById(id)
             .orElseThrow(
                 () -> new ResourceNotFoundException("Evento não encontrado com o ID: " + id));
+
+    // Mapeado ANTES do delete: a entidade ainda está gerenciada pela sessão, então o
+    // tiposIngresso (lazy) carrega normalmente dentro desta transação.
+    EventoResponseDTO responseDTO = eventoMapper.toResponseDTO(evento);
     eventoRepository.delete(evento);
+
+    outboxPublisher.registrar(KafkaTopics.EVENTO_REMOVIDO, responseDTO);
   }
 }

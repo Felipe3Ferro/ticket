@@ -92,7 +92,7 @@ record ErroResponse(LocalDateTime timestamp, Integer status, String message, Lis
 - **Publicação via Outbox Pattern**: o service grava o bilhete na tabela `outbox_eventos`
   **na mesma transação** do dado de negócio; o relay (`@Scheduled`) publica e só marca
   `enviado_em` após a confirmação do broker. Nunca chame o Kafka direto do service
-  (ver `docs/problemas/PROBLEMA_DUAL_WRITE.md`)
+  (ver `docs/caderno/04-dual-write-e-outbox.md`)
 - Tópicos devem ser constantes definidas em `KafkaTopics` — nunca strings literais
 - Payload das mensagens: DTOs serializados como JSON — **nunca** entidades JPA
 - O payload é serializado **uma única vez** (no registro da outbox, com `tools.jackson`) e
@@ -287,8 +287,9 @@ Usa @MockitoBean e tools.jackson conforme exigido pelo Spring Boot 4.
 
 ## 10. Padronização de Documentação (`docs/`)
 
-A pasta `docs/` fica na **raiz** e é da plataforma inteira. A arquitetura de cada serviço
-fica em `docs/arquitetura/{servico}/`.
+A pasta `docs/` fica na **raiz** e é da plataforma inteira. A arquitetura de cada serviço —
+problema e solução real juntos — fica no [`docs/caderno/`](docs/caderno/00-indice.md),
+um capítulo por assunto.
 
 ### Público e estilo
 - Escreva para **quem tem base técnica, mas não conhece aquele assunto** — não explique o
@@ -309,31 +310,33 @@ fica em `docs/arquitetura/{servico}/`.
 ### Sem duplicação
 - Cada informação vive em **um único arquivo**; nos demais, use link
 - Antes de escrever um conceito, procure se ele já existe em `docs/`
-- Separe **teoria geral** (vale para qualquer projeto, ex: `kafka-arquitetura-cluster.md`)
-  de **arquitetura do projeto** (`docs/arquitetura/`) e de **comandos** (cheatsheets)
+- Separe **teoria geral** (vale para qualquer projeto) de **arquitetura do projeto** e de
+  **comandos** (cheatsheets)
+- **Problema + solução real**: cada problema de arquitetura vira um capítulo do
+  [`docs/caderno/`](docs/caderno/00-indice.md), cobrindo junto o porquê (problema, analogia,
+  custo) e o como (diagramas, tabelas, código real, teste). Não existe uma pasta
+  `docs/arquitetura/` nem `docs/problemas/` separada — isso duplicaria o que o caderno já
+  conta
 
 ### Estrutura mínima de um arquivo
 1. Título + 1 ou 2 frases dizendo o que o arquivo cobre (e o que está em outro arquivo)
 2. Seções curtas, cada uma com um diagrama ou tabela quando houver mecanismo a mostrar
 3. Rodapé com links para os arquivos relacionados
 
-### `docs/arquitetura/` — visual primeiro, quase sem texto
-- Cada arquivo descreve **como uma parte do projeto funciona** (ex: `kafka.md`, `cache.md`)
-  e deve ser **entendido só olhando os diagramas mermaid**; o texto é apenas legenda
-- Texto no mínimo: 1 frase de contexto no topo e, por seção, no máximo 2 ou 3 linhas
-  destacando o ponto-chave que o diagrama não mostra
+### `docs/caderno/` — um capítulo por problema, com diagrama e código real
+- Cada capítulo junta, nesta ordem: o problema (porquê, analogia curta), a ideia da solução,
+  o diagrama de como funciona, o código real e a prova (teste, ou lacuna se não existir)
 - Escolha o diagrama pelo que quer mostrar:
   - `flowchart` — componentes e onde vivem no código
   - `sequenceDiagram` — ordem dos passos de um fluxo (ex: `POST /eventos` até o consumer)
   - `flowchart` com ramificação — decisões (hit/miss, invalidação em cascata)
 - Dados que não são fluxo (configuração, mapa método → anotação, status do que está
   conectado) vão em **tabela curta**, nunca em parágrafo
-- Descreva o **estado real do código**, com nomes reais de classes, tópicos e caches;
-  nada hipotético nem teoria geral (isso vai para a teoria geral, ex:
-  `kafka-arquitetura-cluster.md`) — termos novos podem ter glossário de 1 linha por termo
-- Sem trechos longos de código: mostre só o nome da classe ou da anotação no diagrama
-- Ao mudar o código descrito, atualize o diagrama na mesma alteração e confira a data de
-  referência no topo do arquivo
+- Descreva o **estado real do código**, com nomes reais de classes, tópicos e caches; nada
+  hipotético nem teoria geral de outra tecnologia — termos novos ganham glossário de 1 linha
+- Sem trechos longos de código: cite o nome da classe/anotação e só o trecho que prova o
+  ponto, igual aos capítulos existentes
+- Ao mudar o código descrito, atualize o capítulo na mesma alteração
 
 ### Manutenção
 - Todo arquivo novo ou removido deve ser refletido em `docs/00-LEIA-PRIMEIRO.md`

@@ -1,7 +1,6 @@
 package br.ferro.ticket.catalog.infra.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -14,6 +13,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
 import org.mockito.Captor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -36,7 +36,7 @@ class EventoProducerTest {
   void enviar_shouldSendTopicPayloadAndIdHeader_whenCalled() {
     // Arrange
     UUID idMensagem = UUID.randomUUID();
-    when(kafkaTemplate.send(any(ProducerRecord.class)))
+    when(kafkaTemplate.send(ArgumentMatchers.<ProducerRecord<String, String>>any()))
         .thenReturn(CompletableFuture.completedFuture(null));
 
     // Act
@@ -57,7 +57,8 @@ class EventoProducerTest {
     // Arrange
     var futuroComFalha = new CompletableFuture<SendResult<String, String>>();
     futuroComFalha.completeExceptionally(new RuntimeException("Kafka indisponível"));
-    when(kafkaTemplate.send(any(ProducerRecord.class))).thenReturn(futuroComFalha);
+    when(kafkaTemplate.send(ArgumentMatchers.<ProducerRecord<String, String>>any()))
+        .thenReturn(futuroComFalha);
 
     // Act
     var resultado = eventoProducer.enviar(TOPICO, UUID.randomUUID(), MENSAGEM);

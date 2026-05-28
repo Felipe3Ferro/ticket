@@ -1,5 +1,6 @@
 package br.ferro.ticket.catalog.app.service;
 
+import br.ferro.ticket.catalog.app.dto.TipoIngressoEventoDTO;
 import br.ferro.ticket.catalog.app.dto.TipoIngressoRequestDTO;
 import br.ferro.ticket.catalog.app.dto.TipoIngressoResponseDTO;
 import br.ferro.ticket.catalog.app.exception.ResourceNotFoundException;
@@ -9,6 +10,8 @@ import br.ferro.ticket.catalog.domain.entity.TipoIngresso;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
 import br.ferro.ticket.catalog.domain.repository.TipoIngressoRepository;
 import br.ferro.ticket.catalog.infra.config.CacheConstants;
+import br.ferro.ticket.catalog.infra.config.KafkaTopics;
+import br.ferro.ticket.catalog.infra.messaging.OutboxPublisher;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +28,7 @@ public class TipoIngressoService {
   private final TipoIngressoRepository tipoIngressoRepository;
   private final EventoRepository eventoRepository;
   private final TipoIngressoMapper tipoIngressoMapper;
+  private final OutboxPublisher outboxPublisher;
 
   @Transactional
   @Caching(
@@ -44,7 +48,12 @@ public class TipoIngressoService {
     tipoIngresso.setEvento(evento);
 
     TipoIngresso salvo = tipoIngressoRepository.save(tipoIngresso);
-    return tipoIngressoMapper.toResponseDTO(salvo);
+    TipoIngressoResponseDTO responseDTO = tipoIngressoMapper.toResponseDTO(salvo);
+
+    outboxPublisher.registrar(
+        KafkaTopics.TIPO_INGRESSO_CRIADO, new TipoIngressoEventoDTO(eventoId, responseDTO));
+
+    return responseDTO;
   }
 
   @Transactional(readOnly = true)
@@ -84,6 +93,11 @@ public class TipoIngressoService {
                 () ->
                     new ResourceNotFoundException(
                         "Tipo de ingresso não encontrado com o ID: " + id));
+
+    TipoIngressoResponseDTO responseDTO = tipoIngressoMapper.toResponseDTO(existente);
     tipoIngressoRepository.delete(existente);
+
+    outboxPublisher.registrar(
+        KafkaTopics.TIPO_INGRESSO_REMOVIDO, new TipoIngressoEventoDTO(eventoId, responseDTO));
   }
 }

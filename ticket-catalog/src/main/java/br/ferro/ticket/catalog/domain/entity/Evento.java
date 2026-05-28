@@ -7,6 +7,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import lombok.AllArgsConstructor;
@@ -38,12 +39,15 @@ public class Evento {
   @OneToMany(mappedBy = "evento", cascade = CascadeType.ALL, orphanRemoval = true)
   @ToString.Exclude
   @EqualsAndHashCode.Exclude
-  private List<TipoIngresso> tiposIngresso;
+  @Builder.Default
+  private List<TipoIngresso> tiposIngresso = new ArrayList<>();
 
+  // Copia antes de limpar: quem chama pode passar a própria lista da entidade
+  // (definirTiposIngresso(getTiposIngresso())), e aí o clear() esvaziaria o argumento.
   public void definirTiposIngresso(List<TipoIngresso> tipos) {
+    List<TipoIngresso> novos = tipos == null ? List.of() : List.copyOf(tipos);
     this.tiposIngresso.clear();
-    if (tipos == null) return;
-    tipos.forEach(this::adicionarTipoIngresso);
+    novos.forEach(this::adicionarTipoIngresso);
   }
 
   public void adicionarTipoIngresso(TipoIngresso tipo) {

@@ -20,11 +20,16 @@ import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
 import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.kafka.test.utils.KafkaTestUtils;
+import org.springframework.test.annotation.DirtiesContext;
 
 @SpringBootTest(properties = "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}")
 @EmbeddedKafka(
     partitions = 1,
     topics = {EventoKafkaIntegrationTest.TOPICO_EVENTO_CRIADO})
+
+// Curativo: fecha o contexto (e o broker embutido) ao fim da classe. Sem isso, o broker
+// desliga no shutdown da JVM, depois que a pasta temporária dele já foi apagada.
+@DirtiesContext
 class EventoKafkaIntegrationTest {
 
   static final String TOPICO_EVENTO_CRIADO = "tickethigh.catalog.evento.criado";

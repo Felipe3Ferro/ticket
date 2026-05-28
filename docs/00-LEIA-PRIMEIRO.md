@@ -4,40 +4,27 @@ Leitura total: cerca de 20 minutos para entender a plataforma (itens 1 a 3). O r
 consulta. Cada informação vive em **um único arquivo** — antes de explicar um conceito,
 procure se ele já existe e coloque um link.
 
-A pasta `docs/` é da plataforma inteira. A arquitetura de cada serviço fica em
-`arquitetura/{servico}/`.
+A pasta `docs/` é da plataforma inteira. O problema de cada decisão de arquitetura (o
+porquê) e a solução real implementada (diagramas, tabelas, código) vivem juntos, capítulo a
+capítulo, no caderno de estudo abaixo — não há uma pasta `arquitetura/` separada.
+
+## Caderno de estudo
+
+| Arquivo | Para quê |
+|---------|----------|
+| [`caderno/00-indice.md`](caderno/00-indice.md) | A história do projeto em ordem: cache, Kafka, Outbox, idempotência, DLT e estoque. Cada capítulo junta o problema, o laboratório que o faz acontecer na tela e o código que o resolve. **Comece por aqui**, pelo índice: ele monta a bancada usada por todos os capítulos. |
+
+Os laboratórios ficam **dentro** dos capítulos — derrubar o Kafka é o capítulo 4, provocar
+duplicata é o 5, ligar `SIMULAR_FALHA` e ver a DLT é o 6. Não há roteiro prático separado.
 
 ## Roteiro
 
 | Arquivo | Para quê |
 |---------|----------|
 | [`roteiro-proximas-etapas.md`](roteiro-proximas-etapas.md) | Próximas etapas do projeto, passo a passo: estoque atômico, pedido, saga, métricas, carga. |
+| [`roteiro-plataforma-kubernetes.md`](roteiro-plataforma-kubernetes.md) | Etapas 10 e 11: a plataforma em um cluster Kubernetes local (`kind`) e o que o Spring Cloud ainda acrescenta. |
 
-## Arquitetura dos serviços
+## Comandos
 
-| # | Arquivo | Para quê |
-|---|---------|----------|
-| 1 | [`arquitetura/ticket-catalog/outbox.md`](arquitetura/ticket-catalog/outbox.md) | Como o catálogo publica eventos sem dual-write: tabela `outbox_eventos`, `OutboxPublisher` e `OutboxRelay`. |
-| 2 | [`arquitetura/ticket-catalog/kafka.md`](arquitetura/ticket-catalog/kafka.md) | Como o catálogo usa Kafka: producer, header `mensagem-id`, serialização única e o que está (ou não) conectado. |
-| 3 | [`arquitetura/ticket-orders/consumer.md`](arquitetura/ticket-orders/consumer.md) | Como o orders consome `evento.criado` uma única vez: transação, `ON CONFLICT` e retentativas. |
-| 4 | [`arquitetura/ticket-catalog/cache.md`](arquitetura/ticket-catalog/cache.md) | Como o catálogo usa Redis: `@Cacheable`/`@CacheEvict`, TTLs, chaves e invalidação em cascata. |
-
-## Problemas estudados
-
-O problema, o porquê e a ideia da solução, sem depender da tecnologia.
-
-| Arquivo | Problema |
-|---------|----------|
-| [`problemas/PROBLEMA_DUAL_WRITE.md`](problemas/PROBLEMA_DUAL_WRITE.md) | Gravar em banco e Kafka sem transação em comum: evento perdido e evento fantasma. |
-| [`problemas/PROBLEMA_IDEMPOTENCIA_NO_CONSUMIDOR.md`](problemas/PROBLEMA_IDEMPOTENCIA_NO_CONSUMIDOR.md) | Marcar "já processei" fora da transação: o evento é descartado sem nunca ter sido processado. |
-| [`problemas/PROBLEMA_ACOPLAMENTO_ENTRE_SERVICOS.md`](problemas/PROBLEMA_ACOPLAMENTO_ENTRE_SERVICOS.md) | Por que serviços se comunicam por eventos e não chamando uns aos outros. |
-| [`problemas/PROBLEMA_LEITURA_SOB_CARGA.md`](problemas/PROBLEMA_LEITURA_SOB_CARGA.md) | Leituras repetidas sob alta carga e o preço do cache. |
-
-## Teoria geral e consulta
-
-| Arquivo | Para quê |
-|---------|----------|
-| [`kafka-arquitetura-cluster.md`](kafka-arquitetura-cluster.md) | Teoria geral de Kafka (sem relação com o projeto): consulte quando surgir um termo desconhecido. |
-| [`kafka-cheatsheet.md`](kafka-cheatsheet.md) | Comandos prontos para rodar no container (`ticket-kafka-1`). |
-| [`guia-logs-spring-boot.md`](guia-logs-spring-boot.md) | Como ler uma linha de log do Spring Boot, com exemplos do projeto. |
-| [`guia-laboratorio-consumer.md`](guia-laboratorio-consumer.md) | Roteiro prático: subir tudo, provocar duplicata e falha (`SIMULAR_FALHA`) e observar retentativas e DLT. |
+Os comandos de infraestrutura, serviços e testes ficam no `Makefile` da raiz: `make help`
+lista todos.

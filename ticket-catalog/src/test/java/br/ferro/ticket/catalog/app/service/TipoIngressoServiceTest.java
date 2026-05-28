@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import br.ferro.ticket.catalog.app.dto.TipoIngressoEventoDTO;
 import br.ferro.ticket.catalog.app.dto.TipoIngressoRequestDTO;
 import br.ferro.ticket.catalog.app.dto.TipoIngressoResponseDTO;
 import br.ferro.ticket.catalog.app.exception.ResourceNotFoundException;
@@ -13,6 +14,8 @@ import br.ferro.ticket.catalog.domain.entity.Evento;
 import br.ferro.ticket.catalog.domain.entity.TipoIngresso;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
 import br.ferro.ticket.catalog.domain.repository.TipoIngressoRepository;
+import br.ferro.ticket.catalog.infra.config.KafkaTopics;
+import br.ferro.ticket.catalog.infra.messaging.OutboxPublisher;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
@@ -30,12 +33,15 @@ class TipoIngressoServiceTest {
   @Mock private TipoIngressoRepository tipoIngressoRepository;
   @Mock private EventoRepository eventoRepository;
   @Mock private TipoIngressoMapper tipoIngressoMapper;
+  @Mock private OutboxPublisher outboxPublisher;
 
   @InjectMocks private TipoIngressoService tipoIngressoService;
 
   @Test
-  @DisplayName("Deve adicionar tipo de ingresso e salvar quando evento existir")
-  void adicionar_shouldSaveAndReturn_whenEventoExists() {
+  @DisplayName(
+      "Deve adicionar tipo de ingresso, salvar e registrar o bilhete na outbox quando evento"
+          + " existir")
+  void adicionar_shouldSaveAndRegisterOutbox_whenEventoExists() {
     // Arrange
     UUID eventoId = UUID.randomUUID();
     Evento evento = new Evento();
@@ -64,6 +70,9 @@ class TipoIngressoServiceTest {
 
     verify(eventoRepository).findById(eventoId);
     verify(tipoIngressoRepository).save(entity);
+    verify(outboxPublisher)
+        .registrar(
+            KafkaTopics.TIPO_INGRESSO_CRIADO, new TipoIngressoEventoDTO(eventoId, responseDTO));
   }
 
   @Test
@@ -148,22 +157,29 @@ class TipoIngressoServiceTest {
   }
 
   @Test
-  @DisplayName("Deve remover tipo de ingresso quando encontrado")
-  void remover_shouldDelete_whenFound() {
+  @DisplayName("Deve remover tipo de ingresso e registrar o bilhete na outbox quando encontrado")
+  void remover_shouldDeleteAndRegisterOutbox_whenFound() {
     // Arrange
     UUID eventoId = UUID.randomUUID();
     UUID id = UUID.randomUUID();
     TipoIngresso existente = new TipoIngresso();
     existente.setId(id);
 
+    TipoIngressoResponseDTO responseDTO =
+        new TipoIngressoResponseDTO(id, "VIP", new BigDecimal("150.00"), 100);
+
     when(tipoIngressoRepository.findByIdAndEventoId(id, eventoId))
         .thenReturn(Optional.of(existente));
+    when(tipoIngressoMapper.toResponseDTO(existente)).thenReturn(responseDTO);
 
     // Act
     tipoIngressoService.remover(eventoId, id);
 
     // Assert
     verify(tipoIngressoRepository).delete(existente);
+    verify(outboxPublisher)
+        .registrar(
+            KafkaTopics.TIPO_INGRESSO_REMOVIDO, new TipoIngressoEventoDTO(eventoId, responseDTO));
   }
 
   @Test

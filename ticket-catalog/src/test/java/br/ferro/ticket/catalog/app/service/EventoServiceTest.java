@@ -150,20 +150,25 @@ class EventoServiceTest {
   }
 
   @Test
-  @DisplayName("Deve remover evento quando encontrado")
-  void removerEvento_shouldDelete_whenFound() {
+  @DisplayName("Deve remover evento e registrar o bilhete de remoção na outbox quando encontrado")
+  void removerEvento_shouldDeleteAndRegisterOutbox_whenFound() {
     // Arrange
     UUID id = UUID.randomUUID();
     Evento evento = new Evento();
     evento.setId(id);
 
+    EventoResponseDTO responseDTO =
+        new EventoResponseDTO(id, "Show de Rock", "desc", LocalDateTime.now(), "local", List.of());
+
     when(eventoRepository.findById(id)).thenReturn(Optional.of(evento));
+    when(eventoMapper.toResponseDTO(evento)).thenReturn(responseDTO);
 
     // Act
     eventoService.removerEvento(id);
 
     // Assert
     verify(eventoRepository).delete(evento);
+    verify(outboxPublisher).registrar(KafkaTopics.EVENTO_REMOVIDO, responseDTO);
   }
 
   @Test

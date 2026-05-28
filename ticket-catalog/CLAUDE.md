@@ -25,7 +25,7 @@ Entidades centrais:
 | Porta             | 8081 (Swagger em `/swagger-ui.html`)                     |
 | Banco             | `ticketdb` em `localhost:5432`                           |
 | Cache             | Redis (`CacheConstants`)                                 |
-| Publica           | `tickethigh.catalog.evento.criado` (via `OutboxRelay`)   |
+| Publica           | `evento.criado`, `evento.removido`, `tipo_ingresso.criado`, `tipo_ingresso.removido` (todos via `OutboxRelay`, nomes completos em `KafkaTopics`) |
 | Consome           | nada                                                     |
 
 ## 3. Estrutura de Pacotes

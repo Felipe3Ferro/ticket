@@ -11,26 +11,34 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
-import tools.jackson.databind.DefaultTyping;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
 @Configuration
 @EnableCaching
 public class CacheConfig {
 
+  // O valor é lido de volta como Object, então o JSON precisa carregar o tipo concreto.
+  // enableDefaultTyping grava esse tipo como PROPRIEDADE (@class) — e não como array
+  // invólucro: os DTOs são record (final), e o array invólucro não é escrito para tipo
+  // final, o que fazia toda leitura de cache hit falhar com SerializationException.
   private GenericJacksonJsonRedisSerializer redisSerializer() {
-    ObjectMapper mapper =
-        JsonMapper.builder()
-            .activateDefaultTyping(
-                BasicPolymorphicTypeValidator.builder()
-                    .allowIfBaseType("br.ferro.ticket")
-                    .allowIfBaseType("java.util")
-                    .build(),
-                DefaultTyping.NON_FINAL)
+    // allowIfSubType, e não allowIfBaseType: o valor é lido como Object, então o tipo BASE
+    // é sempre java.lang.Object. Quem precisa ser autorizado é o tipo CONCRETO lido do JSON.
+    BasicPolymorphicTypeValidator validadorDeTipos =
+        BasicPolymorphicTypeValidator.builder()
+            .allowIfSubType("br.ferro.ticket")
+            .allowIfSubType("java.util")
+            .allowIfSubType("java.math")
+            .allowIfSubType("java.time")
             .build();
-    return new GenericJacksonJsonRedisSerializer(mapper);
+
+    return GenericJacksonJsonRedisSerializer.builder()
+        .enableDefaultTyping(validadorDeTipos)
+        // Grava declarando a raiz como Object. Sem isso, o Jackson escreve o tipo das
+        // propriedades mas não o da raiz, e um método que devolve List (listarEventos)
+        // guarda um array puro que ninguém consegue ler de volta.
+        .writer((mapper, valor) -> mapper.writerFor(Object.class).writeValueAsBytes(valor))
+        .build();
   }
 
   private RedisCacheConfiguration defaultConfig() {

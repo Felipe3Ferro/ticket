@@ -1,8 +1,9 @@
 # Roteiro: próximas etapas
 
 Ordem sugerida para evoluir a TicketHigh, uma etapa por vez. Cada etapa tem objetivo, o que
-construir e um critério de "pronto". A teoria de cada problema vai para `docs/problemas/` e
-o desenho final para `docs/arquitetura/`, conforme o [`CLAUDE.md`](../CLAUDE.md) da raiz.
+construir e um critério de "pronto". A teoria de cada problema e o desenho da solução real
+vão juntos num novo capítulo do [`caderno`](caderno/00-indice.md), no mesmo estilo dos
+capítulos existentes (problema → ideia → código real → teste → "para fixar").
 
 ## Visão geral
 
@@ -18,6 +19,8 @@ flowchart LR
     E6 --> E7[7. Testcontainers]
     E7 --> E8[8. Hardening]
     E8 --> E9[9. Plataforma]
+    E9 --> E10[10. Kubernetes local]
+    E10 --> E11[11. Spring Cloud]
 ```
 
 | # | Etapa | Serviço | Problema que resolve |
@@ -32,6 +35,8 @@ flowchart LR
 | 7 | Testcontainers | ambos | Testes que usam Postgres, Kafka e Redis reais |
 | 8 | Hardening | ambos | Relay duplicado, outbox crescendo, compra dupla |
 | 9 | Plataforma | raiz | CI, autenticação, gateway |
+| 10 | Kubernetes local | raiz | Rodar em cluster, com réplicas e config fora da imagem |
+| 11 | Spring Cloud | ambos | Decidir o que o Kubernetes já resolve e o que falta |
 
 > **Onde mora o estoque:** `TipoIngresso.quantidadeDisponivel` é do **catálogo**. O orders
 > não pode ler esse banco, então a reserva é pedida por evento (etapa 3).
@@ -73,7 +78,7 @@ sequenceDiagram
 ```
 
 **Fazemos:**
-1. Escrever `docs/problemas/PROBLEMA_OVERSELLING.md`
+1. Checar [`caderno/07-concorrencia-e-estoque.md`](caderno/07-concorrencia-e-estoque.md) — já cobre este problema; se faltar algo, estender esse capítulo em vez de criar um novo doc
 2. Teste que dispara N threads contra a versão ingênua e **comprova a falha**
 3. Método no `TipoIngressoRepository`:
    `UPDATE ... SET quantidade_disponivel = quantidade_disponivel - :n WHERE id = :id AND quantidade_disponivel >= :n`
@@ -231,14 +236,28 @@ reenviar a mesma mensagem não reserva duas vezes.
 
 ---
 
+## Etapas 10 e 11 — Kubernetes local e Spring Cloud
+
+Subir a plataforma em um cluster `kind` na própria máquina (custo zero) e decidir quais
+peças do Spring Cloud ainda valem depois disso. Detalhes, manifests e glossário em
+[`roteiro-plataforma-kubernetes.md`](roteiro-plataforma-kubernetes.md).
+
+Vêm **depois** da etapa 9 de propósito: containerizar algo que ainda não tem endpoint de
+compra, métrica nem teste de carga só adiantaria o YAML, não o aprendizado. A etapa 10
+também é o momento natural de resolver o relay duplicado da etapa 8, porque rodar com 2
+réplicas transforma esse risco em bug visível.
+
+---
+
 ## Como trabalhamos cada etapa
 
 1. Ler o código afetado e alinhar o desenho (diagrama) antes de codar
-2. Doc do problema em `docs/problemas/` quando houver um conceito novo
-3. Implementar com testes (AAA, `@DisplayName`, Spring Boot 4)
-4. Atualizar `docs/arquitetura/`, o `CLAUDE.md` do serviço e `docs/00-LEIA-PRIMEIRO.md`
+2. Implementar com testes (AAA, `@DisplayName`, Spring Boot 4)
+3. Escrever ou estender o capítulo correspondente em `docs/caderno/` (problema + solução
+   real) quando houver um conceito novo
+4. Atualizar o `CLAUDE.md` do serviço e `docs/00-LEIA-PRIMEIRO.md`
 5. Commit no padrão gitmoji, um por assunto
 
 Relacionados: [`00-LEIA-PRIMEIRO.md`](00-LEIA-PRIMEIRO.md) ·
-[`problemas/PROBLEMA_DUAL_WRITE.md`](problemas/PROBLEMA_DUAL_WRITE.md) ·
-[`arquitetura/ticket-orders/consumer.md`](arquitetura/ticket-orders/consumer.md)
+[`caderno/04-dual-write-e-outbox.md`](caderno/04-dual-write-e-outbox.md) ·
+[`caderno/05-idempotencia.md`](caderno/05-idempotencia.md)
