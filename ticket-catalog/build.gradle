@@ -61,4 +61,22 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 	systemProperty 'spring.profiles.active', 'test'
+	testLogging {
+		events 'passed', 'failed', 'skipped'
+		exceptionFormat = 'full'
+	}
+
+	// Resumo no fim dos testes. A interface é carregada pelo nome porque o analisador Groovy
+	// do VS Code não resolve as classes da API do Gradle e marcaria um erro falso.
+	def tipoListener = getClass().classLoader.loadClass('org.gradle.api.tasks.testing.TestListener')
+	addTestListener([
+		beforeSuite: { suite -> },
+		beforeTest : { test -> },
+		afterTest  : { test, result -> },
+		afterSuite : { suite, result ->
+			if (!suite.parent) {
+				println "Testes: ${result.testCount} | passaram: ${result.successfulTestCount} | falharam: ${result.failedTestCount} | ignorados: ${result.skippedTestCount}"
+			}
+		}
+	].asType(tipoListener))
 }
