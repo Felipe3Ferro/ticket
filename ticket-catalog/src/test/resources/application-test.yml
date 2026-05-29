@@ -2,9 +2,9 @@
 logging:
   level:
     kafka: WARN
-    state.change.logger: WARN
-    org.apache.kafka: WARN
-    org.springframework.kafka: WARN
-    org.hibernate: WARN
-    com.zaxxer.hikari: WARN
-    org.springframework.orm.jpa: WARN
+    "[state.change.logger]": WARN
+    "[org.apache.kafka]": WARN
+    "[org.springframework.kafka]": WARN
+    "[org.hibernate]": WARN
+    "[com.zaxxer.hikari]": WARN
+    "[org.springframework.orm.jpa]": WARN

@@ -20,8 +20,7 @@ spring:
       ddl-auto: none #validate, update, create, create-drop
     show-sql: false
     properties:
-      hibernate:
-        format_sql: true
+      "[hibernate.format_sql]": true
 
   data:
     redis:
@@ -41,9 +40,9 @@ spring:
 logging:
   level:
     root: INFO
-    br.ferro.ticket: INFO
-    org.apache.kafka: WARN
-    org.springframework.kafka: WARN
+    "[br.ferro.ticket]": INFO
+    "[org.apache.kafka]": WARN
+    "[org.springframework.kafka]": WARN
 
 springdoc:
   swagger-ui:
