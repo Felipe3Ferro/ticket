@@ -69,8 +69,10 @@ public class CacheConfig {
                 CacheConstants.CACHE_TIPOS_INGRESSO,
                 defaultConfig().entryTtl(Duration.ofMinutes(5))))
         // Não configurado aqui, mas existe e vale a pena avaliar:
-        // .transactionAware() = só efetiva escrita/remoção no cache após a @Transactional
-        //   do método comitar — evita cachear algo que é revertido num rollback.
+        // .transactionAware() = se houver uma transação aberta, gravar e apagar no cache fica
+        //   AGENDADO para depois do commit. Se der rollback, o cache não é mexido.
+        //   Sem ele, o cache é mexido na hora, mesmo que o banco ainda não tenha confirmado.
+        //   Não resolve a corrida do CacheConcorrenciaTest (leitor atrasado grava dado velho).
         // .enableStatistics() = liga métricas de hit/miss por cache, exportáveis ao Micrometer.
         .build();
   }
