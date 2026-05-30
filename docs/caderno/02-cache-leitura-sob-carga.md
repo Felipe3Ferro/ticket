@@ -1,33 +1,50 @@
-# 2. Cache: leitura sob carga
+# Trezentos milissegundos é uma eternidade
 
-Primeiro problema de desempenho: milhares de pessoas pedindo a mesma lista de eventos. Você
-vai ver a mesma requisição cair de **300 ms para 3 ms** e, logo depois, vai ver o preço
-disso.
+*Capítulo 2 de 9 · 6 min de leitura · precisa do T1 e do T3, com pelo menos um evento criado*
 
-Bancada: [`00-indice.md`](00-indice.md) (T1 e T3). Tenha pelo menos um evento criado.
+O [capítulo 1](01-ponto-de-partida.md) apresentou o problema: mil pessoas fazendo a mesma
+pergunta viram mil consultas idênticas ao banco, e o banco vira o gargalo. A solução foi o
+**cache**. Este capítulo mostra como ele funciona por dentro, mede o ganho e explica como a
+cópia é apagada quando o dado muda. Os problemas que ele traz estão no
+[capítulo 3](03-problemas-do-cache.md).
 
-## O que eu quero entender
-- Por que o banco vira gargalo se a resposta é sempre a mesma?
-- Como eu **vejo** que a resposta veio da memória e não do banco?
-- Que novo problema o cache cria?
+- - -
 
-## O problema
+## Como o cache funciona
 
-O catálogo é **muito mais lido do que escrito**. Num dia de venda, todo mundo pergunta
-"quais eventos existem?" ao mesmo tempo, e cada pergunta vira uma consulta ao PostgreSQL com
-resposta idêntica. O recurso mais caro da arquitetura trabalha à toa.
+Cache é uma cópia da resposta guardada num lugar mais rápido que a fonte original. Aqui o lugar
+é o **Redis**, um programa que guarda pares *chave → valor* na memória RAM. A aplicação
+decide, a cada leitura, entre dois caminhos:
 
-## Faça acontecer: a mesma pergunta, três vezes
+```mermaid
+flowchart LR
+    R["Requisição"] --> P{"A chave está<br/>no Redis?"}
+    P -->|"sim: HIT"| H["Responde da memória<br/>sem tocar no banco"]
+    P -->|"não: MISS"| DB[("PostgreSQL")]
+    DB --> S["Guarda no Redis<br/>com prazo (TTL)"] --> H2["Responde"]
+```
 
-No **T3**, limpe o Redis e deixe-o **sob observação** (este comando fica rodando e imprime
-cada comando que o Redis recebe):
+| Termo | Significado |
+|-------|-------------|
+| **Hit** | A cópia existe: responde dela, sem ir ao banco |
+| **Miss** | A cópia não existe: vai ao banco e guarda o resultado para as próximas |
+| **Chave** | O "nome" da cópia no Redis, como `evento::61d18cab-...` |
+| **TTL** | *Time to live*: depois desse prazo o Redis apaga a cópia sozinho |
+| **Invalidação** | Apagar a cópia à mão quando o dado de origem muda |
+
+Esse padrão — olhar o cache primeiro e só descer ao banco no miss — chama-se **cache-aside**.
+
+## Medindo: sem cache e com cache
+
+Para ver o Redis trabalhar, esvazie-o e deixe o comando `monitor` imprimindo cada comando que
+ele recebe:
 
 ```bash
 docker exec ticket-redis-catalog-1 redis-cli flushall
 docker exec ticket-redis-catalog-1 redis-cli monitor
 ```
 
-Abra **outro terminal** (T4) e peça a lista de eventos três vezes, medindo o tempo:
+Em outro terminal, peça a lista de eventos três vezes, cronometrando:
 
 ```bash
 for n in 1 2 3; do
@@ -37,12 +54,19 @@ done
 ```
 
 ```
-chamada 1: HTTP 200 em 0.304517s
-chamada 2: HTTP 200 em 0.016006s
-chamada 3: HTTP 200 em 0.003017s
+chamada 1: HTTP 200 em 0.304517s     ← miss: foi ao Postgres
+chamada 2: HTTP 200 em 0.016006s     ← hit
+chamada 3: HTTP 200 em 0.003017s     ← hit
 ```
 
-E, no T3, o Redis mostra exatamente **por que**:
+| | Tempo | O que aconteceu |
+|-|------:|-----------------|
+| Sem cópia (miss) | 304 ms | Consulta ao Postgres, monta a resposta, guarda no Redis |
+| Com cópia (hit) | 3 ms | Só lê do Redis |
+
+De 304 ms para 3 ms é uma queda de cerca de cem vezes. Esse número não mede só o custo do
+banco, porque a primeira chamada também paga custos de partida (abrir conexões, por exemplo).
+Mesmo assim a direção é inequívoca, e o `monitor` conta o motivo:
 
 ```
 "GET" "eventos::SimpleKey []"
@@ -51,85 +75,96 @@ E, no T3, o Redis mostra exatamente **por que**:
 "GET" "eventos::SimpleKey []"
 ```
 
-> **→ O que acabou de acontecer:**
-> - **Chamada 1 (miss):** `GET` não achou nada → o método rodou de verdade, foi ao Postgres,
->   e o resultado foi gravado com `SET ... PX 300000` (300 000 ms = 5 minutos de TTL).
-> - **Chamadas 2 e 3 (hit):** só `GET`. **Nenhum `SET`, nenhuma ida ao banco** — e o tempo
->   caiu de 304 ms para 3 ms, cem vezes menos.
->
-> Repare que na chamada 2 o método `listarEventos` **não executou**. Quem respondeu foi o
-> proxy do Spring, antes do método.
+Na chamada 1 o `GET` não achou nada, o método rodou de verdade, e o resultado foi gravado com
+`SET ... PX 300000`: o prazo (TTL) de 300 000 ms, cinco minutos. Nas chamadas 2 e 3 veio **só
+o `GET`**: nenhum `SET`, nenhuma ida ao banco.
 
-Pare o `monitor` com `Ctrl+C`.
+### Como ler o nome da chave
 
-Esse padrão se chama **cache-aside**: consulta o cache primeiro e só no *miss* vai ao banco
-e guarda o resultado.
+`eventos::SimpleKey []` parece um código sem sentido, mas é só o endereço da cópia no Redis.
+**Não é um evento**: é a gaveta que guarda a **lista inteira** de eventos. O catálogo usa duas
+gavetas, uma para cada tipo de pedido:
 
-```mermaid
-flowchart LR
-    R["Requisição"] --> P{"Está no Redis?"}
-    P -->|"sim (hit)"| H["Responde da memória<br/>sem tocar no banco"]
-    P -->|"não (miss)"| DB[("PostgreSQL")]
-    DB --> S["Guarda no Redis<br/>com TTL"] --> H2["Responde"]
-```
+| Chave no Redis | O que tem dentro | Quem a preenche |
+|----------------|------------------|-----------------|
+| `eventos::SimpleKey []` | A **lista inteira** (todos os eventos de uma vez) | `GET /api/v1/eventos` |
+| `evento::61d18cab-...` | **Um** evento só, o do id depois de `::` | `GET /api/v1/eventos/61d18cab-...` |
 
-## O código
+Repare em `eventos` (plural, a lista) contra `evento` (singular, um só). A chave sempre segue
+o formato `<nome do cache>::<identificação>`. Por que a identificação da lista é o texto
+estranho `SimpleKey []` é explicado logo abaixo, junto do código.
 
-Uma anotação faz tudo isso:
+### Onde isso está no código
+
+Tudo é uma anotação do Spring (o framework que organiza a aplicação Java), no
+[`EventoService`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/app/service/EventoService.java):
 
 ```java
-// ticket-catalog/.../app/service/EventoService.java:42
+// EventoService.java — listarEventos
 @Transactional(readOnly = true)
-@Cacheable(value = CacheConstants.CACHE_EVENTOS)        // [caderno] sem key: SimpleKey [] (sem parâmetros)
-public List<EventoResponseDTO> listarEventos() { ... }
+@Cacheable(value = CacheConstants.CACHE_EVENTOS)        // sem key: a chave vira SimpleKey []
 
-// EventoService.java:51
-@Cacheable(value = CacheConstants.CACHE_EVENTO, key = "#id")   // [caderno] chave = evento::<id>
-public EventoResponseDTO buscarEventoPorId(UUID id) { ... }
+// EventoService.java — buscarEventoPorId
+@Cacheable(value = CacheConstants.CACHE_EVENTO, key = "#id")   // chave: evento::<id>
 ```
 
-Os nomes de cache são constantes em
-[`CacheConstants.java`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/infra/config/CacheConstants.java)
-(`evento`, `eventos`, `tipos-ingresso`) — nunca texto solto.
+`@Cacheable` diz "antes de executar este método, procure no cache". Num hit, **o método nem
+chega a executar**: quem responde é um *proxy* — um objeto que o Spring coloca na frente do
+service para interceptar a chamada. O código do método é irrelevante no hit.
 
-## Faça acontecer: cada cache tem seu próprio prazo
+**De onde vem o `SimpleKey []`?** Cada resultado guardado precisa de uma chave. Quando a
+anotação não define `key`, o Spring monta uma a partir dos **parâmetros do método**.
+`listarEventos()` não recebe parâmetro nenhum, então a chave é "feita de zero parâmetros", que
+o Spring escreve como `SimpleKey []` (os colchetes são a lista de parâmetros, vazia). Sem
+parâmetro, só existe **uma** gaveta, a da lista inteira. Já `buscarEventoPorId` define
+`key = "#id"`, e cada evento ganha a sua.
+
+Os nomes dos caches são constantes em
+[`CacheConstants`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/infra/config/CacheConstants.java)
+(`evento`, `eventos`, `tipos-ingresso`), nunca texto solto, para uma chave não ser escrita de
+duas maneiras em dois lugares. Cada cache tem seu prazo, e dá para vê-los no Redis:
 
 ```bash
-docker exec ticket-redis-catalog-1 redis-cli keys '*'
 docker exec ticket-redis-catalog-1 redis-cli ttl 'eventos::SimpleKey []'
 docker exec ticket-redis-catalog-1 redis-cli ttl 'evento::61d18cab-5722-4a24-8093-3189c3c1f0e8'
 ```
 
+Cada linha tem três partes:
+
+| Parte | O que faz |
+|-------|-----------|
+| `docker exec ticket-redis-catalog-1` | Roda um comando **dentro** do container do Redis, sem precisar instalar nada na sua máquina |
+| `redis-cli ttl <chave>` | `redis-cli` é o cliente de linha de comando do Redis. `ttl` pergunta: "quantos segundos faltam para esta chave expirar?" |
+| `'eventos::SimpleKey []'` | A chave consultada. Fica entre aspas simples por causa dos espaços e dos colchetes |
+
+A primeira chave é a gaveta da **lista**; a segunda, a de **um evento** (troque o id pelo de um
+evento seu). As duas foram explicadas na seção anterior.
+
 ```
-eventos::SimpleKey []
-evento::61d18cab-5722-4a24-8093-3189c3c1f0e8
-291      # → a lista: 5 minutos
-589      # → o evento: 10 minutos
+291      # a lista: 5 minutos
+589      # o evento individual: 10 minutos
 ```
 
-Esses dois prazos são uma **decisão de negócio** escrita no
-[`CacheConfig.java:62`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/infra/config/CacheConfig.java):
-dado que muda mais tem TTL mais curto. O comentário do arquivo diz isso, e o `ttl` do Redis
-prova que vigora.
+O número é a contagem regressiva em segundos. A lista começa em 300 e o evento em 600, e
+ambos descem até a chave sumir. Valores especiais: `-1` = existe e nunca expira; `-2` = a
+chave **não existe** (ninguém a pediu ainda, foi invalidada ou já expirou).
 
-## O preço: o dado pode ficar velho
+**Por que 5 minutos para a lista e 10 para o evento?** Porque a lista muda mais: criar ou
+remover *qualquer* evento a deixa errada, enquanto um evento individual só muda quando
+*aquele* evento muda. É uma decisão de negócio, definida em
+[`CacheConfig`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/infra/config/CacheConfig.java):
+dado que muda mais tem prazo mais curto, e se uma invalidação for esquecida, o dado errado da
+lista dura menos.
 
-Se o evento muda no banco, a cópia no Redis fica **desatualizada**. Duas defesas:
+## A conta: o dado pode ficar velho
 
-| Defesa | O que faz |
-|--------|-----------|
-| **Invalidação** (`@CacheEvict`) | Toda escrita apaga a cópia que ficou velha |
-| **TTL** (*time to live*) | A cópia expira sozinha; se alguém esquecer de invalidar, o erro dura minutos, não para sempre |
+Se o evento muda no banco, a cópia no Redis fica desatualizada. O projeto tem duas defesas, em
+camadas.
 
-### Faça acontecer: a escrita apagando a cópia
-
-Com as duas chaves no Redis, crie um evento novo e olhe as chaves de novo:
+**1. Invalidação.** Toda escrita apaga a cópia que ficou errada. Ao criar um evento novo, com
+as duas chaves no Redis:
 
 ```bash
-curl -s -o /dev/null -X POST http://localhost:8081/api/v1/eventos \
-  -H 'Content-Type: application/json' \
-  -d '{"nome":"Invalidacao","dataHora":"2030-12-31T20:00:00","local":"Teste",
-       "tiposIngresso":[{"nomeSetor":"Pista","preco":10.00,"quantidadeDisponivel":5}]}'
 docker exec ticket-redis-catalog-1 redis-cli keys '*'
 ```
 
@@ -137,22 +172,20 @@ docker exec ticket-redis-catalog-1 redis-cli keys '*'
 evento::61d18cab-5722-4a24-8093-3189c3c1f0e8
 ```
 
-> **→ O que acabou de acontecer:** a chave `eventos::SimpleKey []` **sumiu** — a lista estava
-> errada no instante em que o evento novo nasceu, então foi apagada. Já
-> `evento::61d18...` **ficou**, e com razão: *aquele* evento não mudou. Quem decide isso é a
-> anotação:
+A chave `eventos::SimpleKey []` (a lista) sumiu, porque a lista passou a estar errada no instante
+em que o evento nasceu. A `evento::61d18...` ficou, porque *aquele* evento não mudou. É escolha
+explícita da anotação:
 
 ```java
-// EventoService.java:29
+// EventoService.java — criarEvento
 @Transactional
-@CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)  // [caderno] só a lista
-public EventoResponseDTO criarEvento(EventoRequestDTO eventoRequestDTO) { ... }
+@CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)  // só a lista
 ```
 
-### Invalidação em cascata
-
-Um mesmo dado aparece em várias "visões". Remover um ingresso precisa limpar as quatro, e
-`TipoIngressoService.remover` lista as quatro à mão:
+Quando o dado aparece em várias visões, a invalidação precisa alcançar todas. Remover um ingresso
+afeta quatro, e o `remover` do
+[`TipoIngressoService`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/app/service/TipoIngressoService.java)
+lista as quatro à mão:
 
 ```mermaid
 flowchart TD
@@ -163,110 +196,18 @@ flowchart TD
     B --> C4["evict eventos (todas)"]
 ```
 
-Esquecer uma delas serve dado antigo até o TTL vencer — e é o TTL que limita o estrago.
+**2. TTL.** Existe porque a invalidação é manual: alguém vai esquecer uma das quatro linhas.
+Quando acontecer, o dado errado vive cinco ou dez minutos, não para sempre. O TTL não corrige a
+invalidação; define o teto do prejuízo quando ela falha.
 
-## A armadilha da serialização
+## O que levar
 
-O valor que você viu no `SET` carrega metadado de tipo:
+- O cache deixa a resposta mais rápida (304 ms para 3 ms), mas o dado pode estar velho.
+- Quando o dado muda, é preciso apagar a cópia (invalidação).
+- O TTL limita o estrago quando a invalidação falha.
 
-```
-["java.util.ImmutableCollections$ListN",[{"@class":"br.ferro.ticket.catalog.app.dto.EventoResponseDTO",...}]]
-```
-
-Isso não é enfeite. O cache guarda **bytes** e devolve `Object`; sem saber o tipo concreto,
-o Spring não consegue reconstruir o DTO na volta. Duas regras saem daí, e as duas estão
-comentadas no `CacheConfig`:
-
-| Regra | Por quê |
-|-------|---------|
-| O tipo precisa ser gravado **na raiz**, não só nas propriedades | Os DTOs são `record` (classes finais) e um método pode devolver `List`; sem tipo na raiz, a leitura falha com `SerializationException` |
-| O validador usa `allowIfSubType`, não `allowIfBaseType` | O valor é lido como `Object`, então o tipo **base** é sempre `Object`; quem precisa ser autorizado é o tipo **concreto** lido do JSON |
-
-Sintoma de errar isso: o primeiro `GET` responde 200 e **todo `GET` seguinte responde 500** —
-porque só o hit passa pela leitura. Um cache que nunca serve hit falha exatamente onde
-ninguém olha.
-
-## Um problema parente: N+1
-
-O cache não resolve tudo. No *miss*, o método roda e consulta o Postgres. Se essa consulta
-for ruim, o cache só esconde o problema até a cópia expirar.
-
-**Faça acontecer:** suba o catálogo mostrando o SQL (sem editar arquivo nenhum) e repita o
-`GET` com o Redis vazio.
-
-```bash
-# no T1, em vez de make catalog-dev
-cd ticket-catalog && SPRING_JPA_SHOW_SQL=true ./gradlew bootRun
-```
-
-```sql
--- no T1, ao chamar GET /api/v1/eventos
-select distinct e1_0.id, e1_0.data_hora, e1_0.descricao, e1_0.local, e1_0.nome,
-       ti1_0.evento_id, ti1_0.id, ti1_0.nome_setor, ti1_0.preco, ti1_0.quantidade_disponivel
-from evento e1_0
-left join tipo_ingresso ti1_0 on e1_0.id=ti1_0.evento_id
-```
-
-> **→ O que acabou de acontecer:** **uma** consulta trouxe os eventos **e** os ingressos de
-> todos eles, por causa do `left join`. Sem isso, o Hibernate buscaria os ingressos de cada
-> evento separadamente: 50 eventos = 1 + 50 = **51 idas ao banco**. Esse é o **N+1**, e o
-> remédio é o *fetch join*:
-
-```java
-// ticket-catalog/.../domain/repository/EventoRepository.java:13
-@Query("SELECT DISTINCT e FROM Evento e LEFT JOIN FETCH e.tiposIngresso")
-List<Evento> findAllWithTiposIngresso();
-```
-
-Os dois andam juntos: o cache diminui **quantas vezes** você vai ao banco; o *fetch join*
-diminui **quanto custa** cada ida.
-
-## O que ficou em aberto
-
-| Risco | O que acontece | Saída pronta no Spring, ainda não ligada |
-|-------|----------------|-------------------------------------------|
-| Evict antes do commit | Um rollback deixa o cache limpo e o banco com o dado antigo | `.transactionAware()` no `RedisCacheManager` |
-| **Cache stampede** | Quando uma cópia popular expira, milhares de requisições vão ao banco juntas pela mesma chave | `@Cacheable(sync = true)` |
-| Sem métricas | Não medimos quantas respostas saem da memória | `.enableStatistics()` |
-
-As duas primeiras estão comentadas no fim do `CacheConfig`, justamente como pendência.
-
-**A quantidade de ingressos não deve ser lida de um cache comum**: ela muda a cada compra.
-Isso volta no capítulo 7.
-
-## Como provamos
-**Lacuna: não existe teste automatizado do cache.** Nada afirma que o segundo `GET` sai do
-Redis, nem que o `@CacheEvict` limpa as quatro visões — e foi por isso que a falha de
-serialização descrita acima passou despercebida: os testes do service usam mock e nunca
-tocam no Redis. O `EventoServiceTest` tem um teste chamado "sem queries N+1", mas é unitário
-e não conta consultas de verdade.
-
-Enquanto não existir, a prova é o laboratório deste capítulo. O caminho profissional é um
-teste de integração com um Redis descartável (Testcontainers, capítulo 8).
-
-## O que eu aprendi
-1. Cache troca **frescor** por **velocidade**: 304 ms → 3 ms, com dado que pode envelhecer.
-2. No *hit* o método anotado **nem roda**; quem responde é o proxy do Spring.
-3. Invalidação é escolha caso a caso: criar evento mata a lista, não o evento individual.
-4. N+1 é lentidão sem cache nenhum: o remédio é a consulta, não a memória.
-
-## Para fixar
-<details><summary>1. Como você prova, sem olhar o código, que a 2ª chamada não foi ao banco?</summary>
-Pelo <code>redis-cli monitor</code>: no miss aparecem <code>GET</code> e <code>SET</code>; no
-hit, só <code>GET</code>. Com <code>SPRING_JPA_SHOW_SQL=true</code>, dá para ver também que
-nenhum SQL é disparado no hit.
-</details>
-
-<details><summary>2. Por que toda cópia precisa de TTL, mesmo existindo <code>@CacheEvict</code>?</summary>
-Porque alguém pode esquecer de invalidar uma visão. O TTL limita o estrago ao tempo de
-expiração (5 ou 10 minutos, aqui).
-</details>
-
-<details><summary>3. Por que o JSON no Redis guarda <code>@class</code>?</summary>
-Porque o valor é lido de volta como <code>Object</code>. Sem o tipo concreto gravado, o
-Spring não reconstrói o DTO e o hit estoura com <code>SerializationException</code>.
-</details>
+Os problemas que o cache traz estão no [capítulo 3](03-problemas-do-cache.md).
 
 ---
-Anterior: [1. Ponto de partida](01-ponto-de-partida.md) · Próximo:
-[3. Mensageria e Kafka](03-mensageria-e-kafka.md)
+Anterior: [Por que esta plataforma existe](01-ponto-de-partida.md) · Próximo:
+[O evento removido que continuava no ar](03-problemas-do-cache.md)

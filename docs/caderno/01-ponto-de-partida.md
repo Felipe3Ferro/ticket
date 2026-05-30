@@ -1,232 +1,194 @@
-# 1. Ponto de partida
+# Por que esta plataforma existe
 
-Dois serviços, dois bancos, e uma regra que explica quase todo problema dos capítulos
-seguintes: **não existe transação entre dois sistemas independentes**. Aqui você vê os dois
-bancos separados com os próprios olhos.
+*Capítulo 1 de 9 · 8 min de leitura · não precisa rodar nada, só o `\dt` da última seção usa o T3*
 
-Monte a bancada antes de começar: [`00-indice.md`](00-indice.md), seção **A bancada**
-(precisa do T1 e do T3).
+O TicketHigh vende ingressos. Vender ingresso parece fácil até o minuto em que abre a venda de
+um show muito esperado: dezenas de milhares de pessoas apertam o mesmo botão ao mesmo tempo.
 
-## O que eu quero entender
-- Por que o projeto tem `ticket-catalog` **e** `ticket-orders`, e não um programa só?
-- O que significa, na prática, "cada serviço é dono do seu banco"?
-- Por que o `ROLLBACK` do banco não desfaz o que já foi avisado a outro serviço?
+Este projeto não é sobre "como fazer um CRUD de eventos". É um laboratório para estudar o que
+acontece com um sistema quando três coisas pioram juntas: **o tempo de resposta**, **a
+quantidade de usuários** e **a chance de alguma peça falhar**. Este capítulo apresenta as
+duas primeiras dores e a ferramenta que o projeto usa contra cada uma. Os problemas que essas
+ferramentas criam ficam para os capítulos seguintes.
 
-## Faça acontecer: os dois bancos não se enxergam
+- - -
 
-A plataforma sobe **dois** PostgreSQL, em portas diferentes. No **T3**, pergunte a cada um
-quais tabelas ele tem.
+## Três palavras antes de começar
 
-```bash
-docker exec ticket-postgres-1 psql -U myuser -d ticketdb -c '\dt'
+| Termo | Significado |
+|-------|-------------|
+| **Endpoint** | Um endereço da API que responde a um pedido. `GET /api/v1/eventos` é o endpoint que lista os eventos |
+| **Tempo de resposta** (latência) | Quanto tempo passa entre o usuário pedir e a resposta chegar. Se passa de poucos segundos, o usuário desiste |
+| **Escalabilidade** | Quanto o sistema aguenta crescer em usuários sem piorar o tempo de resposta (nem cair) |
+
+Um sistema escala bem quando **dobrar os usuários não dobra a lentidão**. É essa a régua usada
+em todo o caderno.
+
+## Problema 1: todo mundo bate no mesmo endpoint
+
+Imagine que a venda abriu. Cada pessoa abre a página do show, e a página faz o mesmo pedido:
+"me dê os dados do evento". Mil pessoas, mil pedidos idênticos.
+
+Cada pedido chega ao **servidor da aplicação** (aqui, um programa Java feito com Spring Boot),
+que consulta o **banco de dados** — o programa especializado em guardar e buscar dados com
+segurança (aqui, o PostgreSQL). Parece justo: cada pedido, uma consulta.
+
+```mermaid
+flowchart LR
+    U1["Usuário 1"] --> A["Aplicação"]
+    U2["Usuário 2"] --> A
+    U3["..."] --> A
+    U4["Usuário 1000"] --> A
+    A -->|"1000 consultas<br/>idênticas"| DB[("Banco de dados<br/>GARGALO")]
 ```
 
-```
- Schema |         Name          | Type  | Owner
---------+-----------------------+-------+--------
- public | evento                | table | myuser
- public | flyway_schema_history | table | myuser
- public | outbox_eventos        | table | myuser
- public | tipo_ingresso         | table | myuser
+O problema é que as duas pontas não escalam do mesmo jeito:
+
+- **A aplicação é fácil de multiplicar.** Ela não guarda nada; se um servidor não dá conta,
+  você liga mais três iguais.
+- **O banco é difícil de multiplicar.** Ele guarda a verdade — o estoque, os pedidos — e dois
+  bancos com a mesma verdade precisam concordar entre si, o que custa caro. Além disso, ele
+  aceita um número limitado de conexões ao mesmo tempo.
+
+Cria-se um **gargalo**: o ponto estreito por onde tudo precisa passar. Podem existir cem
+servidores de aplicação, mas se todos esperam na fila do mesmo banco, a velocidade do sistema
+é a velocidade do banco. E o pior: ele está sendo usado para responder mil vezes a mesma
+pergunta, cuja resposta só muda de vez em quando.
+
+### A solução: cache
+
+**Cache** é uma cópia da resposta guardada num lugar mais rápido. Em vez de perguntar ao banco
+mil vezes, pergunta-se uma vez e a resposta fica guardada; as 999 seguintes leem a cópia.
+
+Aqui o cache é o **Redis**: um programa que guarda dados na **memória RAM**, em pares
+"chave → valor". Memória é ordens de grandeza mais rápida que disco, e o Redis não faz as
+consultas complexas de um banco — só responde "tenho essa chave?".
+
+```mermaid
+flowchart LR
+    U["1000 usuários"] --> A["Aplicação"]
+    A --> R[("Redis<br/>memória")]
+    R -. "só na 1ª vez" .-> DB[("Banco de dados")]
 ```
 
-```bash
-docker exec ticket-postgres-orders-1 psql -U myuser -d ordersdb -c '\dt'
+O ganho é medido, não prometido: o capítulo 2 mostra a mesma leitura caindo de 304 ms para
+3 ms. O preço aparece no capítulo 3: a cópia pode ficar **velha**.
+
+## Problema 2: quando outro sistema está fora do ar, ou lento
+
+O segundo problema aparece quando uma operação precisa **avisar outros sistemas**. Quando um
+evento é criado, o catálogo precisa que o serviço de pedidos fique sabendo. A ideia mais
+direta é o catálogo chamar o pedidos, esperar a resposta e só então responder ao usuário.
+
+```mermaid
+sequenceDiagram
+    participant U as Usuário
+    participant C as Catálogo
+    participant P as Pedidos
+    U->>C: criar evento
+    C->>P: avise-o (e espere)
+    Note over P: fora do ar<br/>ou lento
+    P--xC: sem resposta
+    C--xU: erro, ou espera longa
 ```
 
+Duas coisas ruins acontecem. Se o pedidos está **fora do ar**, criar um evento falha — um
+problema do pedidos derrubou uma função do catálogo. Se está **lento**, o usuário espera o
+tempo dele somado ao do catálogo. Com muita gente chegando, essas esperas empilham conexões
+abertas e o próprio catálogo trava, mesmo estando saudável. Em sistemas assim, a falha de uma
+peça se espalha pelas outras.
+
+### A solução: mensageria
+
+**Mensageria** troca "ligar e esperar atender" por "deixar um recado numa caixa de correio".
+Quem tem o aviso a dar o deposita e segue em frente; quem precisa do aviso o retira quando
+puder. Os dois não precisam estar de pé ao mesmo tempo.
+
+Aqui a caixa de correio é o **Apache Kafka**. Os papéis são poucos:
+
+| Termo | Papel |
+|-------|-------|
+| **Mensagem** | O recado: um texto JSON dizendo "o evento X foi criado" |
+| **Tópico** | A caixa de correio, com nome — por exemplo `tickethigh.catalog.evento.criado` |
+| **Produtor** | Quem deposita mensagens no tópico (o catálogo) |
+| **Consumidor** | Quem lê mensagens do tópico no seu ritmo (o pedidos) |
+| **Broker** | O servidor Kafka que guarda as mensagens enquanto ninguém as leu |
+
+```mermaid
+flowchart LR
+    C["Catálogo<br/>(produtor)"] -->|"1. deposita e<br/>responde ao usuário"| K{{"Tópico no Kafka<br/>guarda a mensagem"}}
+    K -->|"2. quando puder"| P["Pedidos<br/>(consumidor)"]
 ```
- Schema |         Name          | Type  | Owner
---------+-----------------------+-------+--------
- public | flyway_schema_history | table | myuser
- public | mensagens_processadas | table | myuser
-```
 
-> **→ O que acabou de acontecer:** o `ordersdb` **não tem** a tabela `evento`. Não é
-> permissão negada nem configuração faltando: a tabela não existe daquele lado. Se o
-> `ticket-orders` quiser saber de um evento, não há `SELECT` possível — alguém precisa
-> **contar** para ele. Esse "contar" é o Kafka, e é o capítulo 3.
+Dois efeitos mudam o jogo. O catálogo responde ao usuário **sem esperar** o pedidos: o
+tempo de resposta deixa de depender dele. E se o pedidos estiver fora do ar, a mensagem
+**espera no Kafka** e é lida quando ele voltar. Um terceiro serviço interessado em eventos
+lê o mesmo tópico, sem mudar uma linha do catálogo. O capítulo 4 mostra isso funcionando.
 
-Cada tabela nasceu do Flyway do seu próprio serviço:
-[`ticket-catalog/.../db/migration/V1__init_schema.sql`](../../ticket-catalog/src/main/resources/db/migration/V1__init_schema.sql)
-e
-[`ticket-orders/.../db/migration/V1__create_mensagens_processadas.sql`](../../ticket-orders/src/main/resources/db/migration/V1__create_mensagens_processadas.sql).
-Nenhum dos dois projetos conhece o script do outro.
+## O mapa da plataforma
 
-## A plataforma em uma figura
+Com as duas ferramentas, a plataforma ficou assim:
 
 ```mermaid
 flowchart LR
     U["Cliente HTTP"] --> CAT["ticket-catalog :8081<br/>eventos e ingressos"]
     CAT --> PG1[("ticketdb :5432")]
     CAT --> R[("Redis :6379")]
-    CAT -. "aviso: evento criado" .-> K{{"Kafka :9092"}}
-    K -. "mensagem" .-> ORD["ticket-orders :8082<br/>pedidos"]
+    CAT -. "mensagem: evento criado" .-> K{{"Kafka :9092"}}
+    K -. "lê" .-> ORD["ticket-orders :8082<br/>pedidos"]
     ORD --> PG2[("ordersdb :5433")]
 ```
 
-- **Linha cheia**: chamada direta (HTTP, banco, cache) — quem chama espera a resposta.
-- **Linha pontilhada**: comunicação **assíncrona** — quem envia não espera.
-- O catálogo é dono de eventos e do estoque (`tipo_ingresso.quantidade_disponivel`); o
-  pedidos é dono do que ele mesmo processou.
+Linha cheia é chamada direta: quem chama espera a resposta. Linha pontilhada é assíncrona:
+quem envia não espera.
 
-## Faça acontecer: a requisição atravessando o catálogo
-
-Crie um evento (comando na bancada). A resposta é `201` com o corpo:
-
-```json
-{
-  "id": "61d18cab-5722-4a24-8093-3189c3c1f0e8",
-  "nome": "Show do Caderno",
-  "dataHora": "2030-12-31T20:00:00",
-  "local": "Estadio Teste",
-  "tiposIngresso": [
-    { "id": "59782065-...", "nomeSetor": "Pista", "preco": 100.0, "quantidadeDisponivel": 50 }
-  ]
-}
-```
-
-Agora mande um pedido **errado** de propósito: nome vazio e data no passado.
+São **dois serviços**, cada um um programa à parte, e cada um com **seu próprio banco**. Dá
+para provar a separação perguntando aos dois bancos que tabelas eles têm (precisa de
+`make infra-up`; veja o [índice](00-indice.md)):
 
 ```bash
-curl -s -X POST http://localhost:8081/api/v1/eventos \
-  -H 'Content-Type: application/json' \
-  -d '{"nome":"","dataHora":"2020-01-01T20:00:00","local":""}'
+docker exec ticket-postgres-1 psql -U myuser -d ticketdb -c '\dt'
+docker exec ticket-postgres-orders-1 psql -U myuser -d ordersdb -c '\dt'
 ```
 
-```json
-{
-  "timestamp": "2026-12-03T11:13:00.687978",
-  "status": 400,
-  "message": "Erro de validação",
-  "errors": [
-    "dataHora: must be a date in the present or in the future",
-    "nome: must not be blank"
-  ]
-}
+```
+ ticketdb:  evento · flyway_schema_history · outbox_eventos · tipo_ingresso
+ ordersdb:  flyway_schema_history · mensagens_processadas
 ```
 
-E peça um id que não existe:
+O `ordersdb` não tem a tabela `evento`. Não é permissão negada: **a tabela não existe naquele
+lado**. Se o pedidos quiser saber de um evento, não há `SELECT` possível — alguém precisa
+*contar* para ele, e esse "contar" é o Kafka. A separação serve a mesma meta do capítulo:
+uma falha ou uma sobrecarga num serviço não derruba o outro. As regras que mantêm isso:
 
-```bash
-curl -s http://localhost:8081/api/v1/eventos/00000000-0000-0000-0000-000000000000
-```
+- **Um banco por serviço.** Um nunca lê nem escreve no banco do outro.
+- **Nenhum código compartilhado.** O combinado entre os dois (nome do tópico, formato do JSON)
+  é copiado como constante em cada lado: `KafkaTopics` e `MensagemHeaders`.
+- **Conversa só por Kafka**, nunca por chamada direta.
 
-```json
-{"timestamp":"2026-12-03T11:13:00.726337","status":404,
- "message":"Evento não encontrado com o ID: 00000000-0000-0000-0000-000000000000",
- "errors":null}
-```
+## O que cada ferramenta cobra
 
-> **→ O que acabou de acontecer:** os três casos (201, 400, 404) saíram no **mesmo formato**.
-> Os dois erros têm `timestamp`, `status`, `message` e `errors`, porque nenhum controller
-> monta erro: quem monta é o `GlobalExceptionHandler`, sempre no record `ErroResponse`.
+Cache e mensageria resolvem as duas dores, e cada uma abre problemas novos. Eles são o resto
+do caderno:
 
-## O código
+| Ferramenta | O que ganha | O problema que abre | Capítulo |
+|------------|-------------|---------------------|----------|
+| Cache | Tempo de resposta, alívio do banco | Dado velho; atualizações concorrentes | [2](02-cache-leitura-sob-carga.md) e [3](03-problemas-do-cache.md) |
+| Mensageria | Independência entre serviços | Como o catálogo publica sem perder nem inventar avisos | [4](04-mensageria-e-kafka.md) e [5](05-dual-write-e-outbox.md) |
+| Mensageria | — | A mesma mensagem chegando mais de uma vez | [6](06-idempotencia.md) |
+| Mensageria | — | Mensagem que falha sempre, e quando desistir | [7](07-falhas-retentativas-e-dlt.md) |
+| Muitos usuários | — | Vender mais ingressos do que o estoque | [8](08-concorrencia-e-estoque.md) |
 
-O caminho é sempre o mesmo. Abra os dois arquivos e compare com os `curl` acima:
+- - -
 
-```mermaid
-flowchart LR
-    A["Controller<br/>valida o DTO"] --> B["Service<br/>regra de negócio"]
-    B --> C["Repository<br/>Spring Data JPA"]
-    C --> D[("PostgreSQL")]
-    B --> E["Mapper (MapStruct)<br/>Entity → ResponseDTO"]
-```
+O que há de código neste capítulo é a separação dos serviços e dos bancos, e quem a prova é o
+`\dt` acima. `TicketApplicationTests` e `TicketOrdersApplicationTests` garantem que os dois
+serviços sobem e que cada migration roda no seu próprio banco. `make test-all` roda tudo.
 
-```java
-// ticket-catalog/.../app/controller/EventoController.java:26
-@PostMapping
-public ResponseEntity<EventoResponseDTO> criarEvento(
-    @Valid @RequestBody EventoRequestDTO eventoRequestDTO) {   // [caderno] @Valid = o 400 acima
-  EventoResponseDTO eventoCriado = eventoService.criarEvento(eventoRequestDTO);
-  ...
-}
-```
-
-O controller **não** tem regra de negócio, **não** trata erro e **não** conhece a entidade
-JPA: entra e sai `record` de DTO.
-
-| Peça | Arquivo | Papel |
-|------|---------|-------|
-| Controller | [`EventoController.java`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/app/controller/EventoController.java) | Valida o DTO e devolve HTTP |
-| Service | [`EventoService.java`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/app/service/EventoService.java) | Transação, cache e regra |
-| Erros | [`GlobalExceptionHandler.java`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/app/exception/GlobalExceptionHandler.java) | Converte exceção em `ErroResponse` |
-
-## Por que isso tudo: a transação para na fronteira do serviço
-
-**Transação** é um grupo de operações que valem **juntas ou não valem nenhuma**. O banco
-garante isso com três comandos:
-
-| Comando | O que faz |
-|---------|-----------|
-| `BEGIN` | Abre a transação; o que vier depois fica **pendente** |
-| `COMMIT` | Confirma: tudo o que estava pendente passa a valer de uma vez |
-| `ROLLBACK` | Desfaz: o pendente é descartado, como se nunca tivesse acontecido |
-
-Funciona porque **um único sistema** controla todas as operações e pode desfazê-las. É o que
-o `@Transactional` do Spring usa.
-
-O problema aparece com **dois sistemas independentes** — e você acabou de ver que eles são
-independentes mesmo, bancos diferentes em portas diferentes:
-
-```mermaid
-sequenceDiagram
-    participant S as Serviço
-    participant DB as Banco (tem transação)
-    participant X as Outro sistema
-    S->>DB: grava (pendente)
-    S->>X: avisa
-    X-->>S: recebeu (não dá para desfazer)
-    S->>DB: COMMIT falha → ROLLBACK
-    Note over DB,X: o banco desfez,<br/>o outro continua achando que aconteceu
-```
-
-O `ROLLBACK` só alcança o que o banco controla. O aviso que já saiu **não volta**. Esse é o
-problema do capítulo 4, e lá você vai provocá-lo de propósito.
-
-## As regras de convivência
-
-| Regra | Por quê |
-|-------|---------|
-| Um banco por serviço (*database per service*) | Você acabou de ver: se o pedidos lesse o `ticketdb`, mudar uma tabela quebraria dois serviços |
-| Serviços não compartilham código | Compartilhar biblioteca amarra versões e deploys |
-| Contrato duplicado como constante (`KafkaTopics`, `MensagemHeaders`) | O contrato é o tópico, o header e o JSON; muda nos dois lados juntos |
-| Comunicação só por Kafka | Acoplamento fraco (capítulo 3) |
-
-## Como provamos
-| Teste | Prova |
-|-------|-------|
-| `EventoControllerTest`, `TipoIngressoControllerTest` (`@WebMvcTest`) | Os 201, 204, 400 e 404 que você acabou de ver, **sem subir banco**, conferindo os campos do `ErroResponse` |
-| `TicketApplicationTests` | O contexto do catálogo sobe e o `DataSource` conecta |
-| `TicketOrdersApplicationTests` | O pedidos sobe e as migrations rodam no `ordersdb` |
-
-```bash
-make test-all
-```
-
-## O que eu aprendi
-1. Dividir em serviços troca **simplicidade** por escala e independência.
-2. "Banco por serviço" não é convenção: a tabela do outro **não existe** para você.
-3. Uma transação vale **dentro de um sistema só**. Entre dois, não há `COMMIT` comum, e o
-   `ROLLBACK` não desfaz o que o outro já recebeu.
-
-## Para fixar
-<details><summary>1. Por que o pedidos não pode dar <code>UPDATE</code> no estoque do catálogo?</summary>
-Porque o estoque está no <code>ticketdb</code>, e no <code>ordersdb</code> a tabela
-<code>tipo_ingresso</code> nem existe. O pedidos precisa <em>pedir</em> a reserva
-(capítulo 7 e roteiro, etapa 3).
-</details>
-
-<details><summary>2. Por que o <code>ROLLBACK</code> não desfaz o aviso já enviado a outro serviço?</summary>
-Porque ele só alcança o que o próprio banco controla. O outro é um sistema separado, que já
-recebeu o aviso e não participa da transação.
-</details>
-
-<details><summary>3. Quem montou o JSON do erro 400?</summary>
-O <code>GlobalExceptionHandler</code>, no record <code>ErroResponse</code>. O controller só
-declarou <code>@Valid</code>.
-</details>
+O que levar: o gargalo de um sistema sob carga costuma ser o banco, e a primeira defesa é não
+perguntar a ele o que já se sabe (cache). A segunda é não deixar um serviço esperando o outro
+(mensageria). As duas trocam simplicidade por velocidade e independência, e o preço é real.
 
 ---
-Próximo: [2. Cache e leitura sob carga](02-cache-leitura-sob-carga.md) · Índice:
+Próximo: [Trezentos milissegundos é uma eternidade](02-cache-leitura-sob-carga.md) · Índice:
 [00-indice.md](00-indice.md)
