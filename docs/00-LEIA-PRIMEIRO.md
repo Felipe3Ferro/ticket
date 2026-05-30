@@ -14,8 +14,8 @@ capítulo, no caderno de estudo abaixo — não há uma pasta `arquitetura/` sep
 |---------|----------|
 | [`caderno/00-indice.md`](caderno/00-indice.md) | A história do projeto em ordem: cache, Kafka, Outbox, idempotência, DLT e estoque. Cada capítulo junta o problema, o laboratório que o faz acontecer na tela e o código que o resolve. **Comece por aqui**, pelo índice: ele monta a bancada usada por todos os capítulos. |
 
-Os laboratórios ficam **dentro** dos capítulos — derrubar o Kafka é o capítulo 4, provocar
-duplicata é o 5, ligar `SIMULAR_FALHA` e ver a DLT é o 6. Não há roteiro prático separado.
+Os laboratórios ficam **dentro** dos capítulos — derrubar o Kafka é o capítulo 5, provocar
+duplicata é o 6, ligar `SIMULAR_FALHA` e ver a DLT é o 7. Não há roteiro prático separado.
 
 ## Roteiro
 

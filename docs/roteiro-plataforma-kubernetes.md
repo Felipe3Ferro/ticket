@@ -106,7 +106,7 @@ instâncias" do [hardening](roteiro-proximas-etapas.md#etapa-8--hardening): os d
             relay B ─┴► outbox ──► Kafka          (bilhete publicado 2x)
 ```
 
-Aqui o consumidor idempotente do capítulo 5 do caderno **salva o sistema**, mas o certo é
+Aqui o consumidor idempotente do capítulo 6 do caderno **salva o sistema**, mas o certo é
 o relay competir pela linha (`FOR UPDATE SKIP LOCKED` ou ShedLock). É o melhor momento
 para fazer isso: o problema para de ser teórico.
 
@@ -174,4 +174,4 @@ peça redundante instalada.
 ---
 Relacionados: [`roteiro-proximas-etapas.md`](roteiro-proximas-etapas.md) ·
 [`caderno/00-indice.md`](caderno/00-indice.md) ·
-[`caderno/04-dual-write-e-outbox.md`](caderno/04-dual-write-e-outbox.md)
+[`caderno/05-dual-write-e-outbox.md`](caderno/05-dual-write-e-outbox.md)
