@@ -26,6 +26,9 @@ spring:
     redis:
       host: localhost
       port: 6379
+      # Sem isto o cliente espera 60 s por um Redis fora do ar antes de ir ao banco.
+      timeout: 500ms
+      connect-timeout: 500ms
 
   cache:
     type: redis

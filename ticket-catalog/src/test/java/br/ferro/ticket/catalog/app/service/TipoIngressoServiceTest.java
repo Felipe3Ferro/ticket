@@ -15,6 +15,7 @@ import br.ferro.ticket.catalog.domain.entity.TipoIngresso;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
 import br.ferro.ticket.catalog.domain.repository.TipoIngressoRepository;
 import br.ferro.ticket.catalog.infra.config.KafkaTopics;
+import br.ferro.ticket.catalog.infra.config.VersaoCache;
 import br.ferro.ticket.catalog.infra.messaging.OutboxPublisher;
 import java.math.BigDecimal;
 import java.util.List;
@@ -34,6 +35,7 @@ class TipoIngressoServiceTest {
   @Mock private EventoRepository eventoRepository;
   @Mock private TipoIngressoMapper tipoIngressoMapper;
   @Mock private OutboxPublisher outboxPublisher;
+  @Mock private VersaoCache versaoCache;
 
   @InjectMocks private TipoIngressoService tipoIngressoService;
 
@@ -73,6 +75,7 @@ class TipoIngressoServiceTest {
     verify(outboxPublisher)
         .registrar(
             KafkaTopics.TIPO_INGRESSO_CRIADO, new TipoIngressoEventoDTO(eventoId, responseDTO));
+    verify(versaoCache).invalidarEventoELista(eventoId);
   }
 
   @Test
@@ -180,6 +183,7 @@ class TipoIngressoServiceTest {
     verify(outboxPublisher)
         .registrar(
             KafkaTopics.TIPO_INGRESSO_REMOVIDO, new TipoIngressoEventoDTO(eventoId, responseDTO));
+    verify(versaoCache).invalidarEventoELista(eventoId);
   }
 
   @Test

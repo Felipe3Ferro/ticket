@@ -8,16 +8,17 @@ import br.ferro.ticket.catalog.domain.entity.Evento;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
 import br.ferro.ticket.catalog.infra.config.CacheConstants;
 import br.ferro.ticket.catalog.infra.config.KafkaTopics;
+import br.ferro.ticket.catalog.infra.config.VersaoCache;
 import br.ferro.ticket.catalog.infra.messaging.OutboxPublisher;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
-import org.springframework.cache.annotation.Caching;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+// As chaves do cache levam uma versão (VersaoCache): quem muda o dado troca a versão em vez de
+// apagar a cópia.
 @Service
 @RequiredArgsConstructor
 public class EventoService {
@@ -25,9 +26,9 @@ public class EventoService {
   private final EventoRepository eventoRepository;
   private final EventoMapper eventoMapper;
   private final OutboxPublisher outboxPublisher;
+  private final VersaoCache versaoCache;
 
   @Transactional
-  @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
   public EventoResponseDTO criarEvento(EventoRequestDTO eventoRequestDTO) {
     Evento evento = eventoMapper.toEntity(eventoRequestDTO);
     evento.definirTiposIngresso(evento.getTiposIngresso());
@@ -35,12 +36,13 @@ public class EventoService {
     EventoResponseDTO responseDTO = eventoMapper.toResponseDTO(eventoSalvo);
 
     outboxPublisher.registrar(KafkaTopics.EVENTO_CRIADO, responseDTO);
+    versaoCache.invalidarListaDeEventos();
 
     return responseDTO;
   }
 
   @Transactional(readOnly = true)
-  @Cacheable(value = CacheConstants.CACHE_EVENTOS)
+  @Cacheable(value = CacheConstants.CACHE_EVENTOS, key = "@versaoCache.chaveDaListaDeEventos()")
   public List<EventoResponseDTO> listarEventos() {
     return eventoRepository.findAllWithTiposIngresso().stream()
         .map(eventoMapper::toResponseDTO)
@@ -48,7 +50,7 @@ public class EventoService {
   }
 
   @Transactional(readOnly = true)
-  @Cacheable(value = CacheConstants.CACHE_EVENTO, key = "#id")
+  @Cacheable(value = CacheConstants.CACHE_EVENTO, key = "@versaoCache.chaveDoEvento(#id)")
   public EventoResponseDTO buscarEventoPorId(UUID id) {
     return eventoRepository
         .findByIdWithTiposIngresso(id)
@@ -57,11 +59,6 @@ public class EventoService {
   }
 
   @Transactional
-  @Caching(
-      evict = {
-        @CacheEvict(value = CacheConstants.CACHE_EVENTO, key = "#id"),
-        @CacheEvict(value = CacheConstants.CACHE_EVENTOS, allEntries = true)
-      })
   public void removerEvento(UUID id) {
     Evento evento =
         eventoRepository
@@ -75,5 +72,6 @@ public class EventoService {
     eventoRepository.delete(evento);
 
     outboxPublisher.registrar(KafkaTopics.EVENTO_REMOVIDO, responseDTO);
+    versaoCache.invalidarEventoELista(id);
   }
 }

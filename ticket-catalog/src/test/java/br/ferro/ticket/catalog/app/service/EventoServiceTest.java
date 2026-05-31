@@ -13,6 +13,7 @@ import br.ferro.ticket.catalog.app.mapper.EventoMapper;
 import br.ferro.ticket.catalog.domain.entity.Evento;
 import br.ferro.ticket.catalog.domain.repository.EventoRepository;
 import br.ferro.ticket.catalog.infra.config.KafkaTopics;
+import br.ferro.ticket.catalog.infra.config.VersaoCache;
 import br.ferro.ticket.catalog.infra.messaging.OutboxPublisher;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ class EventoServiceTest {
   @Mock private EventoRepository eventoRepository;
   @Mock private EventoMapper eventoMapper;
   @Mock private OutboxPublisher outboxPublisher;
+  @Mock private VersaoCache versaoCache;
 
   @InjectMocks private EventoService eventoService;
 
@@ -75,6 +77,7 @@ class EventoServiceTest {
 
     verify(eventoRepository).save(evento);
     verify(outboxPublisher).registrar(KafkaTopics.EVENTO_CRIADO, responseDTO);
+    verify(versaoCache).invalidarListaDeEventos();
   }
 
   @Test
@@ -169,6 +172,7 @@ class EventoServiceTest {
     // Assert
     verify(eventoRepository).delete(evento);
     verify(outboxPublisher).registrar(KafkaTopics.EVENTO_REMOVIDO, responseDTO);
+    verify(versaoCache).invalidarEventoELista(id);
   }
 
   @Test
