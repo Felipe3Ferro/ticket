@@ -1,6 +1,6 @@
 # O tópico que ninguém lê
 
-*Capítulo 4 de 9 · 8 min de leitura · precisa do T1 e do T3*
+*Capítulo 5 de 10 · 8 min de leitura · precisa do T1 e do T3*
 
 O capítulo 1 apresentou a mensageria em linhas gerais e mostrou uma parede: o `ticket-orders`
 não tem a tabela `evento`, então não existe `SELECT` que o salve. Alguém precisa contar para
@@ -109,7 +109,7 @@ mensagem-id:a5b63a48-3067-4cf4-a74a-9ac906e80d23    {"id": "14e37eea-17e5-4321-9
 
 Duas partes. O **header** `mensagem-id`, que é um id **diferente** do id do evento — compare
 os dois valores na saída acima, eles não têm nada a ver um com o outro. Guarde essa diferença,
-porque ela é a chave do capítulo 6, e de onde esse id vem é o capítulo 5. E o **payload**, que
+porque ela é a chave do capítulo 7, e de onde esse id vem é o capítulo 6. E o **payload**, que
 é o `EventoResponseDTO` serializado como JSON, nunca a entidade JPA — assim mudar uma coluna
 do banco não quebra quem lê do outro lado.
 
@@ -160,9 +160,9 @@ O `send` não espera o broker: entrega a uma fila interna e devolve um `Completa
 é uma promessa de resultado. Isso é o que dá a velocidade, e a velocidade tem quatro preços.
 
 A **consistência eventual**: o pedidos vê o fato depois, não na mesma hora. **Duas gravações
-sem commit comum**, banco e Kafka, que é o capítulo 5. A mensagem **pode duplicar**, porque
-para nunca perder o Kafka aceita entregar mais de uma vez — capítulo 6. E a **falha
-silenciosa**: se o leitor quebra, ninguém é avisado sem tratamento explícito, capítulo 7.
+sem commit comum**, banco e Kafka, que é o capítulo 6. A mensagem **pode duplicar**, porque
+para nunca perder o Kafka aceita entregar mais de uma vez — capítulo 7. E a **falha
+silenciosa**: se o leitor quebra, ninguém é avisado sem tratamento explícito, capítulo 8.
 
 O `whenComplete` parece resolver o primeiro desses problemas, e é aí que a armadilha mora: ele
 **informa** o resultado, mas não desfaz nada. Quando ele avisa que o Kafka não recebeu, o
@@ -174,7 +174,7 @@ particularmente irritante de impotência, e é exatamente de onde o próximo cap
 Do que este capítulo afirma, duas coisas estão provadas automaticamente. O `EventoProducerTest`
 (Mockito) garante que o registro sai com o tópico, o payload e o header `mensagem-id`, e que
 quando o Kafka falha o `enviar` devolve um futuro **com erro** — essa segunda parte importa
-mais do que parece, porque é ela que impede o relay do capítulo 5 de marcar um bilhete como
+mais do que parece, porque é ela que impede o relay do capítulo 6 de marcar um bilhete como
 enviado sem ter sido. O `EventoKafkaIntegrationTest` prova que a mensagem chega mesmo a um
 broker, usando um Kafka embutido.
 
@@ -186,5 +186,5 @@ Se você rodar isso, vai ver um `ERRO CRÍTICO ... Kafka não recebeu` no log. �
 teste simula a falha. Um `ERROR` em log de teste nem sempre é problema real.
 
 ---
-Anterior: [O evento removido que continuava no ar](03-problemas-do-cache.md) · Próximo:
-[Desliguei o Kafka e a API respondeu 201](05-dual-write-e-outbox.md)
+Anterior: [O leitor atrasado grava onde ninguém lê](04-solucoes-do-cache.md) · Próximo:
+[Desliguei o Kafka e a API respondeu 201](06-dual-write-e-outbox.md)

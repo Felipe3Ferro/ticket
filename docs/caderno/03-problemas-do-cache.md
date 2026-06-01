@@ -1,10 +1,11 @@
 # O evento removido que continuava no ar
 
-*Capítulo 3 de 9 · 6 min de leitura · precisa da infra (`make infra-up`)*
+*Capítulo 3 de 10 · 6 min de leitura · precisa da infra (`make infra-up`)*
 
 O [capítulo 2](02-cache-leitura-sob-carga.md) mostrou como o cache funciona e quanto ele ganha.
-Este mostra os problemas que ele traz: o que já foi reproduzido, o que ainda é risco e o que
-falta fazer.
+Este mostra os problemas do cache mais simples, o que só **apaga** a cópia. Ele existe apenas nos
+testes, para o erro poder ser visto. A solução, que a aplicação usa, está no
+[capítulo 4](04-solucoes-do-cache.md).
 
 - - -
 
@@ -37,11 +38,11 @@ requisição, mas sob milhares delas por segundo deixa de ser rara.
 ### Reproduzindo o problema num teste
 
 Uma corrida real depende de sorte. Por isso o teste **força a ordem**.
-[`CacheConcorrenciaTest`](../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/CacheConcorrenciaTest.java)
+[`CacheComErroConcorrenciaTest`](../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/CacheComErroConcorrenciaTest.java)
 usa Postgres e Redis reais. Para rodar só ele:
 
 ```bash
-cd ticket-catalog && ./gradlew test --tests '*CacheConcorrenciaTest' -i | grep LAB
+cd ticket-catalog && ./gradlew test --tests '*.CacheComErroConcorrenciaTest' -i | grep LAB
 ```
 
 O truque é uma **trava** (`CountDownLatch`, um portão que só abre quando alguém manda) e um
@@ -49,7 +50,7 @@ O truque é uma **trava** (`CountDownLatch`, um portão que só abre quando algu
 fica no mapper, que roda depois do `SELECT` e antes do `SET` no cache, e pausa o leitor ali:
 
 ```java
-// CacheConcorrenciaTest — o leitor A pausa depois de ler o banco
+// CacheComErroConcorrenciaTest — o leitor A pausa depois de ler o banco
 doAnswer(invocacao -> {
       Object leitura = invocacao.callRealMethod();     // roda o mapper de verdade
       if (pausarSoUmaVez.getAndSet(false)) {           // só a 1ª chamada: a do leitor
@@ -106,15 +107,15 @@ outro que mexe no cache, porque o commit fica para o final do método de fora:
 | 4 | **Commit**: sai do banco, fica no cache | **Rollback**: sai do banco, fica no cache |
 | Resultado | Cache mostra um evento **removido** | Cache mostra um evento que **nunca existiu** |
 
-O [`CacheConcorrenciaTest`](../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/CacheConcorrenciaTest.java)
+O [`CacheComErroConcorrenciaTest`](../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/CacheComErroConcorrenciaTest.java)
 reproduz os dois, usando o
-[`EventoService`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/app/service/EventoService.java).
+[`EventoServiceComErro`](../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/EventoServiceComErro.java).
 O `TransactionTemplate` (do Spring) faz o papel do método de fora:
 
 ```java
 // apagar cedo demais
 transactionTemplate.executeWithoutResult(status -> {
-  eventoService.removerEvento(eventoId);                      // apaga o cache
+  eventoService.removerEvento(eventoId);                      // eventoService é o ComErro
   CompletableFuture.supplyAsync(                              // outra pessoa busca
       () -> eventoService.buscarEventoPorId(eventoId)).join();
 });                                                           // commit
@@ -128,8 +129,7 @@ transactionTemplate.execute(status -> {
 });
 ```
 
-Nos dois, o teste termina com o evento **fora do banco e dentro do cache**. Hoje nenhum método
-da aplicação faz essas chamadas dessa forma: é um risco para quem criar um.
+Nos dois, o teste termina com o evento **fora do banco e dentro do cache**.
 
 ## E se o Redis falhar na hora de apagar?
 
@@ -166,7 +166,7 @@ para os ingressos de cada evento, 51 consultas no total.
 | **Cache stampede** | Quando uma cópia muito pedida expira, milhares de requisições vão ao banco juntas |
 | Sem métricas de hit e miss | Não dá para saber se o cache está ajudando |
 | Estoque lido do cache | Estoque velho vende ingresso que não existe |
-| Poucos testes do cache | Os testes só cobrem `evento::<id>`. O erro de tipo acima passou porque os testes do service não usam Redis |
+| Testes unitários sem Redis | O erro de tipo acima passou porque os testes do service não usam Redis |
 
 ## O que levar
 
@@ -177,4 +177,4 @@ para os ingressos de cada evento, 51 consultas no total.
 
 ---
 Anterior: [Trezentos milissegundos é uma eternidade](02-cache-leitura-sob-carga.md) · Próximo:
-[O tópico que ninguém lê](04-mensageria-e-kafka.md)
+[O leitor atrasado grava onde ninguém lê](04-solucoes-do-cache.md)

@@ -78,7 +78,7 @@ sequenceDiagram
 ```
 
 **Fazemos:**
-1. Checar [`caderno/08-concorrencia-e-estoque.md`](caderno/08-concorrencia-e-estoque.md) — já cobre este problema; se faltar algo, estender esse capítulo em vez de criar um novo doc
+1. Checar [`caderno/09-concorrencia-e-estoque.md`](caderno/09-concorrencia-e-estoque.md) — já cobre este problema; se faltar algo, estender esse capítulo em vez de criar um novo doc
 2. Teste que dispara N threads contra a versão ingênua e **comprova a falha**
 3. Método no `TipoIngressoRepository`:
    `UPDATE ... SET quantidade_disponivel = quantidade_disponivel - :n WHERE id = :id AND quantidade_disponivel >= :n`
@@ -259,5 +259,5 @@ réplicas transforma esse risco em bug visível.
 5. Commit no padrão gitmoji, um por assunto
 
 Relacionados: [`00-LEIA-PRIMEIRO.md`](00-LEIA-PRIMEIRO.md) ·
-[`caderno/05-dual-write-e-outbox.md`](caderno/05-dual-write-e-outbox.md) ·
-[`caderno/06-idempotencia.md`](caderno/06-idempotencia.md)
+[`caderno/06-dual-write-e-outbox.md`](caderno/06-dual-write-e-outbox.md) ·
+[`caderno/07-idempotencia.md`](caderno/07-idempotencia.md)

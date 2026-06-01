@@ -1,6 +1,6 @@
 # Por que esta plataforma existe
 
-*Capítulo 1 de 9 · 8 min de leitura · não precisa rodar nada, só o `\dt` da última seção usa o T3*
+*Capítulo 1 de 10 · 8 min de leitura · não precisa rodar nada, só o `\dt` da última seção usa o T3*
 
 O TicketHigh vende ingressos. Vender ingresso parece fácil até o minuto em que abre a venda de
 um show muito esperado: dezenas de milhares de pessoas apertam o mesmo botão ao mesmo tempo.
@@ -123,7 +123,7 @@ flowchart LR
 Dois efeitos mudam o jogo. O catálogo responde ao usuário **sem esperar** o pedidos: o
 tempo de resposta deixa de depender dele. E se o pedidos estiver fora do ar, a mensagem
 **espera no Kafka** e é lida quando ele voltar. Um terceiro serviço interessado em eventos
-lê o mesmo tópico, sem mudar uma linha do catálogo. O capítulo 4 mostra isso funcionando.
+lê o mesmo tópico, sem mudar uma linha do catálogo. O capítulo 5 mostra isso funcionando.
 
 ## O mapa da plataforma
 
@@ -173,11 +173,11 @@ do caderno:
 
 | Ferramenta | O que ganha | O problema que abre | Capítulo |
 |------------|-------------|---------------------|----------|
-| Cache | Tempo de resposta, alívio do banco | Dado velho; atualizações concorrentes | [2](02-cache-leitura-sob-carga.md) e [3](03-problemas-do-cache.md) |
-| Mensageria | Independência entre serviços | Como o catálogo publica sem perder nem inventar avisos | [4](04-mensageria-e-kafka.md) e [5](05-dual-write-e-outbox.md) |
-| Mensageria | — | A mesma mensagem chegando mais de uma vez | [6](06-idempotencia.md) |
-| Mensageria | — | Mensagem que falha sempre, e quando desistir | [7](07-falhas-retentativas-e-dlt.md) |
-| Muitos usuários | — | Vender mais ingressos do que o estoque | [8](08-concorrencia-e-estoque.md) |
+| Cache | Tempo de resposta, alívio do banco | Dado velho; atualizações concorrentes | [2](02-cache-leitura-sob-carga.md), [3](03-problemas-do-cache.md) e [4](04-solucoes-do-cache.md) |
+| Mensageria | Independência entre serviços | Como o catálogo publica sem perder nem inventar avisos | [5](05-mensageria-e-kafka.md) e [6](06-dual-write-e-outbox.md) |
+| Mensageria | — | A mesma mensagem chegando mais de uma vez | [7](07-idempotencia.md) |
+| Mensageria | — | Mensagem que falha sempre, e quando desistir | [8](08-falhas-retentativas-e-dlt.md) |
+| Muitos usuários | — | Vender mais ingressos do que o estoque | [9](09-concorrencia-e-estoque.md) |
 
 - - -
 

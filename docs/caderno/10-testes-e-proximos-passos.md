@@ -1,8 +1,8 @@
 # O mapa honesto do que não é provado
 
-*Capítulo 9 de 9 · 7 min de leitura · precisa da infra de pé (`make infra-up`)*
+*Capítulo 10 de 10 · 7 min de leitura · precisa da infra de pé (`make infra-up`)*
 
-Nos oito capítulos anteriores eu provei tudo à mão: subindo containers, derrubando o broker,
+Nos nove capítulos anteriores eu provei tudo à mão: subindo containers, derrubando o broker,
 lendo horários de log, contando linhas no `psql`. Funcionou para aprender. Não funciona para
 manter.
 
@@ -16,20 +16,22 @@ saber onde ela mora.
 make test-all
 ```
 
-São **40 testes**, 37 no catálogo e 3 no pedidos:
+São **50 testes**, 47 no catálogo e 3 no pedidos:
 
 | Classe | Testes | Tipo | Capítulo |
 |--------|-------:|------|----------|
 | `TipoIngressoControllerTest` | 8 | `@WebMvcTest` | 1 |
-| `TipoIngressoServiceTest` | 7 | Unitário (Mockito) | 2, 5 |
-| `EventoServiceTest` (catalog) | 6 | Unitário (Mockito) | 2, 5 |
+| `TipoIngressoServiceTest` | 7 | Unitário (Mockito) | 2, 6 |
+| `EventoServiceTest` (catalog) | 6 | Unitário (Mockito) | 2, 6 |
 | `EventoControllerTest` | 4 | `@WebMvcTest` | 1 |
-| `EstoqueConcorrenciaTest` | 3 | `@SpringBootTest` + Postgres real | 8 |
-| `CacheConcorrenciaTest` | 4 | `@SpringBootTest` + Postgres e Redis reais | 3 |
+| `EstoqueConcorrenciaTest` | 3 | `@SpringBootTest` + Postgres real | 9 |
+| `CacheConcorrenciaTest` | 5 | `@SpringBootTest` + Postgres e Redis reais | 4 |
+| `CacheComErroConcorrenciaTest` | 5 | `@SpringBootTest` + Postgres e Redis reais | 3 |
+| `CacheRedisForaDoArTest` | 4 | `@SpringBootTest` + Postgres real, sem Redis | 4 |
 | `TicketApplicationTests` | 2 | `@SpringBootTest` | 1 |
-| `EventoProducerTest` | 2 | Unitário (Mockito) | 4, 5 |
-| `EventoServiceTest` (orders) | 2 | Unitário (Mockito) | 6 |
-| `EventoKafkaIntegrationTest` | 1 | Kafka embutido | 4 |
+| `EventoProducerTest` | 2 | Unitário (Mockito) | 5, 6 |
+| `EventoServiceTest` (orders) | 2 | Unitário (Mockito) | 7 |
+| `EventoKafkaIntegrationTest` | 1 | Kafka embutido | 5 |
 | `TicketOrdersApplicationTests` | 1 | `@SpringBootTest` | 1 |
 
 A forma dessa tabela está certa: a base de unitários com Mockito é a maioria, e o topo com
@@ -43,7 +45,7 @@ flowchart TD
     U --> I --> E
 ```
 
-Mas olhe a coluna **Capítulo**. O 7 não aparece. O cache do 2 só aparece com mock.
+Mas olhe a coluna **Capítulo**. O 8 não aparece. O cache do 2 só aparece com mock.
 
 E é aí que começa a parte útil deste capítulo, porque cobertura de prova não é cobertura de
 linhas. A pergunta que importa não é quantas linhas o teste executa — é se existe um teste que
@@ -52,12 +54,12 @@ linhas. A pergunta que importa não é quantas linhas o teste executa — é se 
 | Capítulo | Provado? | O que falta |
 |----------|----------|-------------|
 | 1. Por que esta plataforma existe | **Sim**: controllers com os campos do `ErroResponse`, e os dois contextos subindo | Nada relevante hoje |
-| 2 e 3. Cache | **Parcial**: só os defeitos de ordem em `evento::<id>`, com Redis real | Hit, miss e `@CacheEvict` das demais visões |
-| 4. Kafka | **Sim**: producer e broker embutido | Teste hermético (Testcontainers) |
-| 5. Outbox | **Parcial**: só que o service registra o bilhete | `OutboxPublisher` e `OutboxRelay` inteiros |
-| 6. Idempotência | **Parcial**: duplicata e mensagem nova, com mock | O rollback, que exige Postgres real |
-| 7. Retentativas e DLT | **Não** | Backoff e DLT |
-| 8. Estoque | **Sim**: concorrência com Postgres real | `EstoqueServiceTest` unitário |
+| 2 a 4. Cache | **Parcial**: os defeitos de ordem e de Redis fora do ar, e a versão corrigida | Hit e miss, e TTL |
+| 5. Kafka | **Sim**: producer e broker embutido | Teste hermético (Testcontainers) |
+| 6. Outbox | **Parcial**: só que o service registra o bilhete | `OutboxPublisher` e `OutboxRelay` inteiros |
+| 7. Idempotência | **Parcial**: duplicata e mensagem nova, com mock | O rollback, que exige Postgres real |
+| 8. Retentativas e DLT | **Não** | Backoff e DLT |
+| 9. Estoque | **Sim**: concorrência com Postgres real | `EstoqueServiceTest` unitário |
 
 Duas linhas dizem "Não", e uma delas já custou caro. A falha de serialização do cache do
 capítulo 3 — aquela em que **todo hit respondia 500** — viveu exatamente ali. Os testes do
@@ -70,7 +72,7 @@ estava coberto. Só não estava provado.
 
 ## Por que a concorrência não se testa com mock
 
-O bug do capítulo 8 não está no Java. Está no comportamento do PostgreSQL — o `SELECT` que não
+O bug do capítulo 9 não está no Java. Está no comportamento do PostgreSQL — o `SELECT` que não
 trava, o lock da linha, o `WHERE` reavaliado no momento do `UPDATE`. Um `@Mock` do repositório
 responde o que o teste mandou:
 
@@ -134,23 +136,22 @@ flowchart LR
 | Reserva de estoque correta, no teste | Devolução de estoque por expiração |
 | | Métricas, dashboard e teste de carga |
 
-E as pontas soltas que cada capítulo deixou, juntas num lugar só. No **cache**: limpar após o
-commit de forma contratual (`transactionAware`), o *stampede*, as métricas, e o
-`CacheErrorHandler` para a resposta HTTP parar de mentir quando o Redis cai. No **Outbox**:
+E as pontas soltas que cada capítulo deixou, juntas num lugar só. No **cache**: o *stampede* e
+as métricas. No **Outbox**:
 limpeza de bilhetes antigos, relay rodando em várias réplicas (`SKIP LOCKED`), e o
 `max.block.ms` que faz um ciclo durar 60 s em vez de 1 s na falha. No **Kafka**: `acks` e
 idempotência do producer não configurados, e três dos quatro tópicos sem consumidor. No
-**estoque**: `@CacheEvict` ao reservar, e a reserva ainda sem endpoint. Nos **testes**: cache,
+**estoque**: trocar a versão do cache ao reservar, e a reserva ainda sem endpoint. Nos **testes**: cache,
 outbox, DLT, `EstoqueServiceTest`, e a migração para Testcontainers.
 
 ## O próximo passo
 
 A etapa 2 do [roteiro](../roteiro-proximas-etapas.md): o **pedido** no `ticket-orders`, com
 Outbox próprio — porque agora o pedidos precisa publicar, e publicar sem Outbox seria repetir
-exatamente o erro do capítulo 5 do outro lado da plataforma. Depois disso, a saga que pede a
-reserva ao catálogo, que é o que finalmente liga o estoque do capítulo 8 a um endpoint de
+exatamente o erro do capítulo 6 do outro lado da plataforma. Depois disso, a saga que pede a
+reserva ao catálogo, que é o que finalmente liga o estoque do capítulo 9 a um endpoint de
 verdade.
 
 ---
-Anterior: [Vendi 50 ingressos de um estoque de 10](08-concorrencia-e-estoque.md) · Índice:
+Anterior: [Vendi 50 ingressos de um estoque de 10](09-concorrencia-e-estoque.md) · Índice:
 [00-indice.md](00-indice.md)

@@ -1,8 +1,8 @@
 # A mesma mensagem, quatro vezes
 
-*Capítulo 6 de 9 · 8 min de leitura · precisa do T1, do T2 (`make orders-dev`) e do T3*
+*Capítulo 7 de 10 · 8 min de leitura · precisa do T1, do T2 (`make orders-dev`) e do T3*
 
-O capítulo 5 terminou com uma promessa incômoda: a entrega é *at-least-once*, então a mesma
+O capítulo 6 terminou com uma promessa incômoda: a entrega é *at-least-once*, então a mesma
 mensagem **vai** chegar mais de uma vez. Não é uma possibilidade remota a ser tratada algum
 dia — é o funcionamento normal do sistema que acabamos de construir.
 
@@ -20,7 +20,7 @@ da primeira vez o evento já não existe. `POST /pedidos` não é, porque cada r
 outro pedido.
 
 A ideia aqui é dar um nome próprio a cada mensagem. Esse nome é o header `mensagem-id`, que
-apareceu no capítulo 4 e se revelou no capítulo 5 como o id do bilhete da outbox. O consumidor
+apareceu no capítulo 5 e se revelou no capítulo 6 como o id do bilhete da outbox. O consumidor
 guarda numa tabela `mensagens_processadas` os ids que já viu, e recusa os repetidos.
 
 Com o pedidos no ar, criei um evento e vi a primeira passagem no T2:
@@ -46,7 +46,7 @@ laboratório.
 
 ## Mandando o Kafka reentregar tudo
 
-O que eu queria reproduzir era o cenário do fim do capítulo 5: o relay caiu antes de marcar
+O que eu queria reproduzir era o cenário do fim do capítulo 6: o relay caiu antes de marcar
 `enviado_em` e republicou mensagens que já tinham sido entregues. Dá para forçar isso
 diretamente, devolvendo o ponteiro do grupo consumidor ao início.
 
@@ -204,12 +204,12 @@ segunda asserção é a que protege o `LAG 0`.
 
 O que eles **não** provam é o rollback. Que o id some quando o processamento falha depende da
 transação real do banco, e um mock não tem transação. Hoje isso só aparece no laboratório do
-capítulo 7; um teste de integração com Postgres de verdade fecharia a lacuna.
+capítulo 8; um teste de integração com Postgres de verdade fecharia a lacuna.
 
 A frase que eu levo é que quem decide duplicata é um comando que devolve 1 ou 0, não uma
 exceção — e essa escolha de "linhas afetadas como decisão de negócio" vai reaparecer no
-capítulo 8, resolvendo um problema que não tem nada a ver com mensageria.
+capítulo 9, resolvendo um problema que não tem nada a ver com mensageria.
 
 ---
-Anterior: [Desliguei o Kafka e a API respondeu 201](05-dual-write-e-outbox.md) · Próximo:
-[Um, dois, quatro, oito](07-falhas-retentativas-e-dlt.md)
+Anterior: [Desliguei o Kafka e a API respondeu 201](06-dual-write-e-outbox.md) · Próximo:
+[Um, dois, quatro, oito](08-falhas-retentativas-e-dlt.md)
