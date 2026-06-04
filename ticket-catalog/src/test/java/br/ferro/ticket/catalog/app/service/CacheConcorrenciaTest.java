@@ -29,11 +29,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// Usa Postgres e Redis locais (make infra-up).
+// Usa Postgres e Redis descartáveis (Testcontainers, precisa do Docker aberto).
 //
 // As mesmas ordens do CacheComErroConcorrenciaTest, agora contra o EventoService. Lá o teste
 // passa porque o defeito acontece; aqui passa porque não acontece.
 @SpringBootTest
+@org.springframework.context.annotation.Import({
+  br.ferro.ticket.catalog.PostgresDescartavel.class,
+  br.ferro.ticket.catalog.RedisDescartavel.class
+})
 class CacheConcorrenciaTest {
 
   private static final long ESPERA_SEGUNDOS = 10;

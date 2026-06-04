@@ -16,8 +16,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-// Simula o Redis fora do ar apontando para uma porta onde ninguém escuta. Usa o Postgres local.
+// Simula o Redis fora do ar apontando para uma porta onde ninguém escuta. Só o Postgres sobe
+// (descartável, via Testcontainers).
 @SpringBootTest(properties = "spring.data.redis.port=1")
+@org.springframework.context.annotation.Import(br.ferro.ticket.catalog.PostgresDescartavel.class)
 class CacheRedisForaDoArTest {
 
   @Autowired private EventoServiceComErro eventoServiceComErro;

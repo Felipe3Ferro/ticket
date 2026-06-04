@@ -2,7 +2,10 @@ package br.ferro.ticket.catalog.infra.messaging;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import br.ferro.ticket.catalog.PostgresDescartavel;
+import br.ferro.ticket.catalog.RedisDescartavel;
 import br.ferro.ticket.catalog.infra.config.MensagemHeaders;
+import org.springframework.context.annotation.Import;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
@@ -23,6 +26,7 @@ import org.springframework.kafka.test.utils.KafkaTestUtils;
 import org.springframework.test.annotation.DirtiesContext;
 
 @SpringBootTest(properties = "spring.kafka.bootstrap-servers=${spring.embedded.kafka.brokers}")
+@Import({PostgresDescartavel.class, RedisDescartavel.class})
 @EmbeddedKafka(
     partitions = 1,
     topics = {EventoKafkaIntegrationTest.TOPICO_EVENTO_CRIADO})

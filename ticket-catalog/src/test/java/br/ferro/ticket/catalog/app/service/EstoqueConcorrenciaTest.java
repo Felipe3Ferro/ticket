@@ -27,8 +27,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
-// Usa o Postgres local (make infra-up), como os demais testes @SpringBootTest do catálogo.
+// Usa Postgres e Redis descartáveis (Testcontainers, precisa do Docker aberto).
 @SpringBootTest
+@org.springframework.context.annotation.Import({
+  br.ferro.ticket.catalog.PostgresDescartavel.class,
+  br.ferro.ticket.catalog.RedisDescartavel.class
+})
 class EstoqueConcorrenciaTest {
 
   private static final int ESTOQUE_INICIAL = 10;

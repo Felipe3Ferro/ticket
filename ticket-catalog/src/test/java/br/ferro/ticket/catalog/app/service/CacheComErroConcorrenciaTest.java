@@ -29,11 +29,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.support.TransactionTemplate;
 
-// Usa Postgres e Redis locais (make infra-up), como os demais testes @SpringBootTest do catálogo.
+// Usa Postgres e Redis descartáveis (Testcontainers, precisa do Docker aberto).
 //
 // Reproduz, com a ordem forçada por travas, a corrida do capítulo 3 do caderno: um leitor lê o
 // banco ANTES da remoção, mas grava no cache DEPOIS da invalidação, e ressuscita o evento.
 @SpringBootTest
+@org.springframework.context.annotation.Import({
+  br.ferro.ticket.catalog.PostgresDescartavel.class,
+  br.ferro.ticket.catalog.RedisDescartavel.class
+})
 class CacheComErroConcorrenciaTest {
 
   private static final long ESPERA_SEGUNDOS = 10;
