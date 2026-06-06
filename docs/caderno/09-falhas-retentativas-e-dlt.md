@@ -1,8 +1,8 @@
 # Um, dois, quatro, oito
 
-*Capítulo 8 de 10 · 8 min de leitura · precisa do T1, T2 e T3, mais um T4 para ler a DLT*
+*Capítulo 9 de 11 · 8 min de leitura · precisa do T1, T2 e T3, mais um T4 para ler a DLT*
 
-A idempotência do capítulo 7 garantiu que repetir é seguro. Ela não disse **quantas vezes**
+A idempotência do capítulo 8 garantiu que repetir é seguro. Ela não disse **quantas vezes**
 repetir, nem quanto esperar entre as tentativas, nem o que fazer com a mensagem que nunca vai
 dar certo.
 
@@ -144,7 +144,7 @@ CURRENT-OFFSET LOG-END-OFFSET LAG
 Duas garantias de uma vez, e as duas vêm de capítulos anteriores.
 
 O id **não** está em `mensagens_processadas` porque a cada tentativa o `@Transactional` do
-capítulo 7 deu rollback e apagou o registro. É por isso que a segunda tentativa foi uma
+capítulo 8 deu rollback e apagou o registro. É por isso que a segunda tentativa foi uma
 tentativa de verdade, e não um "já vi isso, descarta". Sem aquele rollback, as retentativas
 seriam teatro: a primeira falharia e as outras quatro descartariam a mensagem como duplicata.
 
@@ -160,7 +160,7 @@ A DLT só guarda. Nada a lê sozinho, e isso é de propósito: se algo reprocess
 automaticamente, a mensagem voltaria a falhar e giraria para sempre.
 
 Para reprocessar, parei os dois terminais, voltei `SIMULAR_FALHA = false`, devolvi o ponteiro
-do grupo ao início (o mesmo comando do capítulo 7) e subi o pedidos de novo:
+do grupo ao início (o mesmo comando do capítulo 8) e subi o pedidos de novo:
 
 ```
 Mensagem 5acfbd53-508b-4641-b6b6-8b76e56a1cf0 já foi processada: descartando como duplicata
@@ -172,7 +172,7 @@ Mensagem d7e521ce-34e9-4194-86b1-d31860c9e07d processada: {"id": "0b5644b9-...
 
 As quatro que já tinham dado certo foram descartadas; **só a que havia falhado** foi
 processada. Ninguém escolheu isso à mão, não há filtro nem lista de exceções: é a idempotência
-do capítulo 6 decidindo pelo retorno 1 ou 0 do `registrarSeNova`. Reenviar o lote inteiro é
+do capítulo 8 decidindo pelo retorno 1 ou 0 do `registrarSeNova`. Reenviar o lote inteiro é
 seguro porque o consumer já sabe se defender.
 
 Ao terminar, confira que `SIMULAR_FALHA` voltou para `false`. Nunca comite com `true`.
@@ -191,5 +191,5 @@ some. Processar exige alguém corrigir a causa e reenviar, e aí a idempotência
 duplicar o que já tinha dado certo.
 
 ---
-Anterior: [A mesma mensagem, quatro vezes](07-idempotencia.md) · Próximo:
-[Vendi 50 ingressos de um estoque de 10](09-concorrencia-e-estoque.md)
+Anterior: [A mesma mensagem, quatro vezes](08-idempotencia.md) · Próximo:
+[Vendi 50 ingressos de um estoque de 10](10-concorrencia-e-estoque.md)

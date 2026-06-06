@@ -1,8 +1,8 @@
 # O mapa honesto do que não é provado
 
-*Capítulo 10 de 10 · 7 min de leitura · precisa da infra de pé (`make infra-up`)*
+*Capítulo 11 de 11 · 7 min de leitura · só precisa do Docker aberto*
 
-Nos nove capítulos anteriores eu provei tudo à mão: subindo containers, derrubando o broker,
+Nos dez capítulos anteriores eu provei tudo à mão: subindo containers, derrubando o broker,
 lendo horários de log, contando linhas no `psql`. Funcionou para aprender. Não funciona para
 manter.
 
@@ -16,22 +16,24 @@ saber onde ela mora.
 make test-all
 ```
 
-São **50 testes**, 47 no catálogo e 3 no pedidos:
+São **57 testes**, 54 no catálogo e 3 no pedidos:
 
 | Classe | Testes | Tipo | Capítulo |
 |--------|-------:|------|----------|
 | `TipoIngressoControllerTest` | 8 | `@WebMvcTest` | 1 |
-| `TipoIngressoServiceTest` | 7 | Unitário (Mockito) | 2, 6 |
-| `EventoServiceTest` (catalog) | 6 | Unitário (Mockito) | 2, 6 |
+| `TipoIngressoServiceTest` | 7 | Unitário (Mockito) | 2, 7 |
+| `EventoServiceTest` (catalog) | 6 | Unitário (Mockito) | 2, 7 |
 | `EventoControllerTest` | 4 | `@WebMvcTest` | 1 |
-| `EstoqueConcorrenciaTest` | 3 | `@SpringBootTest` + Postgres real | 9 |
+| `ValidadorDeTiposTest` | 4 | Unitário, sem Spring | 4 |
+| `ChamadaDiretaComErroTest` | 3 | `@SpringBootTest` + Postgres real | 5 |
+| `EstoqueConcorrenciaTest` | 3 | `@SpringBootTest` + Postgres real | 10 |
 | `CacheConcorrenciaTest` | 5 | `@SpringBootTest` + Postgres e Redis reais | 4 |
 | `CacheComErroConcorrenciaTest` | 5 | `@SpringBootTest` + Postgres e Redis reais | 3 |
 | `CacheRedisForaDoArTest` | 4 | `@SpringBootTest` + Postgres real, sem Redis | 4 |
 | `TicketApplicationTests` | 2 | `@SpringBootTest` | 1 |
-| `EventoProducerTest` | 2 | Unitário (Mockito) | 5, 6 |
-| `EventoServiceTest` (orders) | 2 | Unitário (Mockito) | 7 |
-| `EventoKafkaIntegrationTest` | 1 | Kafka embutido | 5 |
+| `EventoProducerTest` | 2 | Unitário (Mockito) | 6, 7 |
+| `EventoServiceTest` (orders) | 2 | Unitário (Mockito) | 8 |
+| `EventoKafkaIntegrationTest` | 1 | Kafka embutido | 6 |
 | `TicketOrdersApplicationTests` | 1 | `@SpringBootTest` | 1 |
 
 A forma dessa tabela está certa: a base de unitários com Mockito é a maioria, e o topo com
@@ -45,7 +47,7 @@ flowchart TD
     U --> I --> E
 ```
 
-Mas olhe a coluna **Capítulo**. O 8 não aparece. O cache do 2 só aparece com mock.
+Mas olhe a coluna **Capítulo**. O 9 não aparece. O cache do 2 só aparece com mock.
 
 E é aí que começa a parte útil deste capítulo, porque cobertura de prova não é cobertura de
 linhas. A pergunta que importa não é quantas linhas o teste executa — é se existe um teste que
@@ -55,11 +57,12 @@ linhas. A pergunta que importa não é quantas linhas o teste executa — é se 
 |----------|----------|-------------|
 | 1. Por que esta plataforma existe | **Sim**: controllers com os campos do `ErroResponse`, e os dois contextos subindo | Nada relevante hoje |
 | 2 a 4. Cache | **Parcial**: os defeitos de ordem e de Redis fora do ar, e a versão corrigida | Hit e miss, e TTL |
-| 5. Kafka | **Sim**: producer e broker embutido | Teste hermético (Testcontainers) |
-| 6. Outbox | **Parcial**: só que o service registra o bilhete | `OutboxPublisher` e `OutboxRelay` inteiros |
-| 7. Idempotência | **Parcial**: duplicata e mensagem nova, com mock | O rollback, que exige Postgres real |
-| 8. Retentativas e DLT | **Não** | Backoff e DLT |
-| 9. Estoque | **Sim**: concorrência com Postgres real | `EstoqueServiceTest` unitário |
+| 5. Chamada direta | **Sim**: pedidos fora do ar e pedidos lento | Nada: é só o problema |
+| 6. Kafka | **Sim**: producer e broker embutido | Teste com um Kafka de verdade (Testcontainers) |
+| 7. Outbox | **Parcial**: só que o service registra o bilhete | `OutboxPublisher` e `OutboxRelay` inteiros |
+| 8. Idempotência | **Parcial**: duplicata e mensagem nova, com mock | O rollback, que exige Postgres real |
+| 9. Retentativas e DLT | **Não** | Backoff e DLT |
+| 10. Estoque | **Sim**: concorrência com Postgres real | `EstoqueServiceTest` unitário |
 
 Duas linhas dizem "Não", e uma delas já custou caro. A falha de serialização do cache do
 capítulo 3 — aquela em que **todo hit respondia 500** — viveu exatamente ali. Os testes do
@@ -72,7 +75,7 @@ estava coberto. Só não estava provado.
 
 ## Por que a concorrência não se testa com mock
 
-O bug do capítulo 9 não está no Java. Está no comportamento do PostgreSQL — o `SELECT` que não
+O bug do capítulo 10 não está no Java. Está no comportamento do PostgreSQL — o `SELECT` que não
 trava, o lock da linha, o `WHERE` reavaliado no momento do `UPDATE`. Um `@Mock` do repositório
 responde o que o teste mandou:
 
@@ -105,15 +108,18 @@ desserialização. Todo teste de cache precisa de **duas** chamadas; uma não te
 
 ## Onde o teste ainda é frágil
 
-Três problemas de ambiente, todos com a mesma causa. O `EventoKafkaIntegrationTest` sobe a
-aplicação inteira e depende do Postgres e do Redis locais estarem no ar. O
-`EstoqueConcorrenciaTest` grava no **banco de desenvolvimento** e, se cair no meio, deixa lixo
-lá. E nenhum dos dois roda numa máquina limpa nem num CI sem alguém preparar a infra antes.
+Os testes com `@SpringBootTest` são **herméticos**: trazem a própria infraestrutura. O
+**Testcontainers** (biblioteca que liga containers Docker a partir do teste) sobe um Postgres e
+um Redis descartáveis, e joga os dois fora no fim. Precisa do Docker aberto, mas não do
+`make infra-up`, e nada é gravado no banco de desenvolvimento.
 
-A resposta para os três é o teste **hermético**: um que traz a própria infraestrutura. Com
-Testcontainers subindo Postgres, Kafka e Redis descartáveis, o teste roda igual em qualquer
-máquina e no CI, e o `make infra-up` deixa de ser pré-requisito. É a etapa 7 do roteiro, e é a
-dívida técnica mais barata de pagar deste projeto.
+| Peça | O que faz |
+|------|-----------|
+| `PostgresDescartavel` / `RedisDescartavel` | Dizem qual container subir |
+| `@ServiceConnection` | Faz o Spring se conectar nele, e não no do `application.yml` |
+| `@Import(...)` no teste | Liga o container naquele teste. **Teste novo sem isso usa o banco local** |
+
+O Kafka continua sendo o embutido (`@EmbeddedKafka`).
 
 ## Onde estamos
 
@@ -142,16 +148,16 @@ limpeza de bilhetes antigos, relay rodando em várias réplicas (`SKIP LOCKED`),
 `max.block.ms` que faz um ciclo durar 60 s em vez de 1 s na falha. No **Kafka**: `acks` e
 idempotência do producer não configurados, e três dos quatro tópicos sem consumidor. No
 **estoque**: trocar a versão do cache ao reservar, e a reserva ainda sem endpoint. Nos **testes**: cache,
-outbox, DLT, `EstoqueServiceTest`, e a migração para Testcontainers.
+outbox, DLT e `EstoqueServiceTest`.
 
 ## O próximo passo
 
 A etapa 2 do [roteiro](../roteiro-proximas-etapas.md): o **pedido** no `ticket-orders`, com
 Outbox próprio — porque agora o pedidos precisa publicar, e publicar sem Outbox seria repetir
-exatamente o erro do capítulo 6 do outro lado da plataforma. Depois disso, a saga que pede a
-reserva ao catálogo, que é o que finalmente liga o estoque do capítulo 9 a um endpoint de
+exatamente o erro do capítulo 7 do outro lado da plataforma. Depois disso, a saga que pede a
+reserva ao catálogo, que é o que finalmente liga o estoque do capítulo 10 a um endpoint de
 verdade.
 
 ---
-Anterior: [Vendi 50 ingressos de um estoque de 10](09-concorrencia-e-estoque.md) · Índice:
+Anterior: [Vendi 50 ingressos de um estoque de 10](10-concorrencia-e-estoque.md) · Índice:
 [00-indice.md](00-indice.md)

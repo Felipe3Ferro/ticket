@@ -1,6 +1,6 @@
 # Vendi 50 ingressos de um estoque de 10
 
-*Capítulo 9 de 10 · 9 min de leitura · só precisa da infra (`make infra-up`) — este roda por teste*
+*Capítulo 10 de 11 · 9 min de leitura · só precisa do Docker aberto — este roda por teste*
 
 Este é o problema que dá nome à plataforma. Tudo nos capítulos anteriores foi sobre mover
 informação entre sistemas; aqui o assunto é muita gente querendo a mesma coisa no mesmo
@@ -188,7 +188,7 @@ flowchart LR
 ```
 
 E repare no que aquele `0` está fazendo. É o mesmíssimo papel do `0` do `registrarSeNova` no
-capítulo 7: **linhas afetadas como decisão de negócio**, em vez de exceção. Dois problemas que
+capítulo 8: **linhas afetadas como decisão de negócio**, em vez de exceção. Dois problemas que
 não têm nada em comum — duplicata de mensagem e venda concorrente — resolvidos pelo mesmo
 truque. Foi a conexão mais útil que eu tirei deste caderno.
 
@@ -214,7 +214,7 @@ ingênua está lá, rodando, provando que a venda não fecha. É raro e é valio
 
 Ele precisa do PostgreSQL de verdade, porque o defeito vive no comportamento do banco — um
 `@Mock` responderia o que o teste mandasse e não provaria absolutamente nada. Isso volta no
-capítulo 10.
+capítulo 11.
 
 Fica uma lacuna: a lógica Java de `reservarAtomico`, com os ramos de 404, de 409 e de sucesso,
 caberia num teste unitário com mock, e esse ainda não existe.
@@ -228,5 +228,5 @@ quantidade de ingressos não deveria ser lida de um cache comum.
 ---
 Estado do roteiro: [`../roteiro-proximas-etapas.md`](../roteiro-proximas-etapas.md) (etapas 1 a 3)
 
-Anterior: [Um, dois, quatro, oito](08-falhas-retentativas-e-dlt.md) · Próximo:
-[O mapa honesto do que não é provado](10-testes-e-proximos-passos.md)
+Anterior: [Um, dois, quatro, oito](09-falhas-retentativas-e-dlt.md) · Próximo:
+[O mapa honesto do que não é provado](11-testes-e-proximos-passos.md)
