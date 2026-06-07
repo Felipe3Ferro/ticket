@@ -8,14 +8,27 @@ A pasta `docs/` é da plataforma inteira. O problema de cada decisão de arquite
 porquê) e a solução real implementada (diagramas, tabelas, código) vivem juntos, capítulo a
 capítulo, no caderno de estudo abaixo — não há uma pasta `arquitetura/` separada.
 
+## Spring
+
+| Arquivo | Para quê |
+|---------|----------|
+| [`spring-basico.md`](spring-basico.md) | **Antes de tudo**: o que é um bean, singleton e os outros escopos. |
+
 ## Caderno de estudo
 
 | Arquivo | Para quê |
 |---------|----------|
 | [`caderno/00-indice.md`](caderno/00-indice.md) | A história do projeto em ordem: cache, Kafka, Outbox, idempotência, DLT e estoque. Cada capítulo junta o problema, o laboratório que o faz acontecer na tela e o código que o resolve. **Comece por aqui**, pelo índice: ele monta a bancada usada por todos os capítulos. |
 
-Os laboratórios ficam **dentro** dos capítulos — derrubar o Kafka é o capítulo 6, provocar
-duplicata é o 7, ligar `SIMULAR_FALHA` e ver a DLT é o 8. Não há roteiro prático separado.
+Os laboratórios ficam **dentro** dos capítulos — derrubar o Kafka é o capítulo 7, provocar
+duplicata é o 8, ligar `SIMULAR_FALHA` e ver a DLT é o 9. Não há roteiro prático separado.
+
+## Consulta
+
+| Arquivo | Para quê |
+|---------|----------|
+| [`guia-de-testes.md`](guia-de-testes.md) | As anotações e os métodos para escrever um teste: `@Test`, `@BeforeEach`, `@Mock`, `executeWithoutResult` e outros, com exemplos do projeto. |
+| [`testes-com-docker.md`](testes-com-docker.md) | Como funcionam o `PostgresDescartavel` e o `RedisDescartavel`: Testcontainers, `@ServiceConnection`, `@TestConfiguration` e como criar outro. |
 
 ## Roteiro
 

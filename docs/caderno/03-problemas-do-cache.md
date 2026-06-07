@@ -1,6 +1,6 @@
 # O evento removido que continuava no ar
 
-*Capítulo 3 de 10 · 6 min de leitura · precisa da infra (`make infra-up`)*
+*Capítulo 3 de 11 · 6 min de leitura · só precisa do Docker aberto*
 
 O [capítulo 2](02-cache-leitura-sob-carga.md) mostrou como o cache funciona e quanto ele ganha.
 Este mostra os problemas do cache mais simples, o que só **apaga** a cópia. Ele existe apenas nos

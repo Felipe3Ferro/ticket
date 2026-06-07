@@ -1,4 +1,4 @@
-# Dez capítulos, na ordem em que os problemas apareceram
+# Onze capítulos, na ordem em que os problemas apareceram
 
 *Índice · 3 min de leitura · monte a bancada daqui antes de abrir o capítulo 1*
 
@@ -12,6 +12,9 @@ rodando este projeto nesta máquina, e o texto sempre diz como reproduzir. Quand
 afirma uma garantia que **nenhum teste automatizado prova**, ele diz isso com essas palavras,
 no meio do texto, em vez de deixar a impressão de que está tudo coberto.
 
+Se "bean" ou "singleton" não dizem nada para você, leia antes o
+[Spring básico](../spring-basico.md).
+
 ## Por que a ordem importa
 
 ```mermaid
@@ -19,17 +22,18 @@ flowchart TD
     C1["1. Por que esta<br/>plataforma existe"] --> C2["2. Trezentos ms<br/>é uma eternidade"]
     C2 --> C3["3. O evento removido<br/>que continuava no ar"]
     C3 --> C4["4. O leitor atrasado<br/>grava onde ninguém lê"]
-    C4 --> C5["5. O tópico que<br/>ninguém lê"]
-    C5 --> C6["6. Desliguei o Kafka<br/>e saiu 201"]
-    C6 --> C7["7. A mesma mensagem,<br/>quatro vezes"]
-    C7 --> C8["8. Um, dois,<br/>quatro, oito"]
-    C8 --> C9["9. Vendi 50 ingressos<br/>de um estoque de 10"]
-    C9 --> C10["10. O mapa honesto<br/>do que não é provado"]
+    C4 --> C5["5. O pedidos caiu<br/>e não criei o evento"]
+    C5 --> C6["6. O tópico que<br/>ninguém lê"]
+    C6 --> C7["7. Desliguei o Kafka<br/>e saiu 201"]
+    C7 --> C8["8. A mesma mensagem,<br/>quatro vezes"]
+    C8 --> C9["9. Um, dois,<br/>quatro, oito"]
+    C9 --> C10["10. Vendi 50 ingressos<br/>de um estoque de 10"]
+    C10 --> C11["11. O mapa honesto<br/>do que não é provado"]
 ```
 
-O Outbox do capítulo 6 resolve a perda de eventos e, ao resolver, cria duplicatas. As
-duplicatas pedem a idempotência do 7. A idempotência garante que repetir é seguro, mas não
-diz quantas vezes repetir nem por quanto tempo esperar — isso é o 8. E o 9 mostra que o
+O Outbox do capítulo 7 resolve a perda de eventos e, ao resolver, cria duplicatas. As
+duplicatas pedem a idempotência do 8. A idempotência garante que repetir é seguro, mas não
+diz quantas vezes repetir nem por quanto tempo esperar — isso é o 9. E o 10 mostra que o
 mesmo truque que decide duplicata (olhar quantas linhas o comando afetou, em vez de esperar
 uma exceção) também resolve um problema que parece não ter relação nenhuma com mensageria.
 
@@ -45,7 +49,7 @@ No VS Code, abra três terminais (**Terminal → New Terminal**, depois o **+**)
 | Terminal | Papel | Fica |
 |----------|-------|------|
 | **T1** | Roda o catálogo (8081) | Ligado o tempo todo |
-| **T2** | Roda o pedidos (8082); **é onde se leem os logs do consumer** | Do capítulo 7 em diante |
+| **T2** | Roda o pedidos (8082); **é onde se leem os logs do consumer** | Do capítulo 8 em diante |
 | **T3** | Comandos de consulta, um de cada vez | Livre para digitar |
 
 No T3, na raiz do projeto:
@@ -83,7 +87,7 @@ Se preferir o navegador, o mesmo está em `http://localhost:8081/swagger-ui.html
 Para desligar: `Ctrl+C` no T1 e no T2, `make infra-down` no T3. Os volumes são mantidos, então
 os dados continuam lá na próxima vez.
 
-## Os dez capítulos
+## Os onze capítulos
 
 | # | Capítulo | O que você vê acontecer |
 |---|----------|-------------------------|
@@ -91,12 +95,13 @@ os dados continuam lá na próxima vez.
 | 2 | [Trezentos milissegundos é uma eternidade](02-cache-leitura-sob-carga.md) | Como o cache funciona, a leitura caindo de 304 ms para 3 ms e a invalidação |
 | 3 | [O evento removido que continuava no ar](03-problemas-do-cache.md) | Leitura e remoção simultâneas deixando um evento removido no cache, e os outros riscos do cache |
 | 4 | [O leitor atrasado grava onde ninguém lê](04-solucoes-do-cache.md) | A solução ao lado do defeito: chave com versão, cache só depois do commit e leitura sem o Redis |
-| 5 | [O tópico que ninguém lê](05-mensageria-e-kafka.md) | Um tópico nascendo sozinho e a mensagem com o header `mensagem-id` |
-| 6 | [Desliguei o Kafka e a API respondeu 201](06-dual-write-e-outbox.md) | O broker no chão, o `201` saindo igual, e o bilhete esperando 1 min 27 s |
-| 7 | [A mesma mensagem, quatro vezes](07-idempotencia.md) | Quatro reentregas forçadas e nenhum reprocessamento |
-| 8 | [Um, dois, quatro, oito](08-falhas-retentativas-e-dlt.md) | O backoff cronometrado no log e a mensagem chegando à DLT com o motivo |
-| 9 | [Vendi 50 ingressos de um estoque de 10](09-concorrencia-e-estoque.md) | A conta não fechando, e fechando diferente a cada rodada |
-| 10 | [O mapa honesto do que não é provado](10-testes-e-proximos-passos.md) | Os 46 testes, e as linhas do mapa onde a prova não existe |
+| 5 | [O pedidos caiu e eu não consegui criar um evento](05-problema-da-chamada-direta.md) | A chamada HTTP entre serviços: o evento perdido com o pedidos fora do ar e a espera com ele lento |
+| 6 | [O tópico que ninguém lê](06-mensageria-e-kafka.md) | Um tópico nascendo sozinho e a mensagem com o header `mensagem-id` |
+| 7 | [Desliguei o Kafka e a API respondeu 201](07-dual-write-e-outbox.md) | O broker no chão, o `201` saindo igual, e o bilhete esperando 1 min 27 s |
+| 8 | [A mesma mensagem, quatro vezes](08-idempotencia.md) | Quatro reentregas forçadas e nenhum reprocessamento |
+| 9 | [Um, dois, quatro, oito](09-falhas-retentativas-e-dlt.md) | O backoff cronometrado no log e a mensagem chegando à DLT com o motivo |
+| 10 | [Vendi 50 ingressos de um estoque de 10](10-concorrencia-e-estoque.md) | A conta não fechando, e fechando diferente a cada rodada |
+| 11 | [O mapa honesto do que não é provado](11-testes-e-proximos-passos.md) | Os 57 testes, e as linhas do mapa onde a prova não existe |
 
 ---
 Relacionados: [`../00-LEIA-PRIMEIRO.md`](../00-LEIA-PRIMEIRO.md) ·

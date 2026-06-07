@@ -1,6 +1,6 @@
 # Trezentos milissegundos é uma eternidade
 
-*Capítulo 2 de 10 · 6 min de leitura · precisa do T1 e do T3, com pelo menos um evento criado*
+*Capítulo 2 de 11 · 6 min de leitura · precisa do T1 e do T3, com pelo menos um evento criado*
 
 O [capítulo 1](01-ponto-de-partida.md) apresentou o problema: mil pessoas fazendo a mesma
 pergunta viram mil consultas idênticas ao banco, e o banco vira o gargalo. A solução foi o

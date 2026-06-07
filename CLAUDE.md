@@ -92,7 +92,7 @@ record ErroResponse(LocalDateTime timestamp, Integer status, String message, Lis
 - **Publicação via Outbox Pattern**: o service grava o bilhete na tabela `outbox_eventos`
   **na mesma transação** do dado de negócio; o relay (`@Scheduled`) publica e só marca
   `enviado_em` após a confirmação do broker. Nunca chame o Kafka direto do service
-  (ver `docs/caderno/06-dual-write-e-outbox.md`)
+  (ver `docs/caderno/07-dual-write-e-outbox.md`)
 - Tópicos devem ser constantes definidas em `KafkaTopics` — nunca strings literais
 - Payload das mensagens: DTOs serializados como JSON — **nunca** entidades JPA
 - O payload é serializado **uma única vez** (no registro da outbox, com `tools.jackson`) e

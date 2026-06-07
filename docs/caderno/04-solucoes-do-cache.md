@@ -1,6 +1,6 @@
 # O leitor atrasado grava onde ninguém lê
 
-*Capítulo 4 de 10 · 6 min de leitura · precisa da infra (`make infra-up`)*
+*Capítulo 4 de 11 · 6 min de leitura · só precisa do Docker aberto*
 
 O [capítulo 3](03-problemas-do-cache.md) mostrou três jeitos de o cache entregar um dado errado
 ou derrubar a leitura. Este mostra a solução de cada um, que é a usada pela aplicação. O código
@@ -97,6 +97,44 @@ O banco é a fonte da verdade; o cache é um atalho. Sem o atalho, a versão cor
 O `application.yml` limita a espera pelo Redis a **500 ms**. O padrão do cliente é 60 s: não
 quebrar não basta se ninguém espera a resposta.
 
+## Quem pode ser lido de volta do Redis
+
+O valor guardado é JSON com o nome da classe em `@class`. Ao ler, o Jackson **cria a classe que
+o JSON pede**. Se alguém alterar o valor no Redis, pode pedir uma classe com efeito colateral.
+Um **validador de tipos** decide quais classes podem ser criadas. Ele faz uma de duas perguntas:
+
+| Regra | Pergunta que faz |
+|-------|------------------|
+| `allowIfBaseType(p)` | O tipo **declarado** começa com `p`? |
+| `allowIfSubType(p)` | A classe **real** que vai ser criada começa com `p`? |
+
+A aplicação usa `allowIfSubType` com `br.ferro.ticket`, `java.util`, `java.math` e `java.time`
+(`CacheConfig.redisSerializer()`): seus DTOs, a lista, o preço e as datas. A pergunta é feita
+sobre o que vai ser criado, que é o que o JSON controla.
+
+O `ValidadorDeTiposTest` roda sem Spring, Redis ou banco. O JSON adulterado é montado na mão
+(`{"@class":"laboratorio.GadgetPerigoso"}`), e o construtor da classe acende um flag:
+
+| Teste | Validador | Resultado |
+|-------|-----------|-----------|
+| `...AllowsAnything` | `allowIfSubType("")` (libera tudo) | A classe é criada, `EXECUTOU=true` |
+| `...PackageIsNotAllowed` | O real da aplicação | Exceção antes de criar, `EXECUTOU=false` |
+| `...PackageIsAllowed` | O real da aplicação | O DTO volta igual ao gravado |
+| `...BaseType` | `allowIfBaseType("br.ferro.ticket")` | Recusa até o DTO legítimo |
+
+O DTO gravado tem duas classes no JSON:
+
+```json
+{"@class":"br.ferro.ticket.catalog.app.dto.EventoResponseDTO", ...,
+ "tiposIngresso":["java.util.ImmutableCollections$ListN",[]]}
+```
+
+No teste `...BaseType`, a leitura falha na **lista**: o tipo declarado do campo é
+`java.util.List`, que não começa com `br.ferro.ticket`. Com `java.util` também liberado em
+`allowIfBaseType`, o DTO foi lido e o `GadgetPerigoso` continuou recusado no nível de cima. A
+regra por tipo declarado depende de como o Jackson define esse tipo em cada ponto do JSON; a
+por classe real não.
+
 ## Vendo o erro e a solução
 
 Na pasta `ticket-catalog`:
@@ -136,7 +174,9 @@ corrigida lê, lista e remove normalmente.
 - Quando não dá para controlar a ordem, mude o nome da cópia.
 - Cache só muda depois que o banco confirma.
 - Cache fora do ar deve deixar a leitura mais lenta, não quebrada.
+- O que vem do Redis é entrada não confiável: libere por classe real (`allowIfSubType`), em
+  pacotes conhecidos.
 
 ---
 Anterior: [O evento removido que continuava no ar](03-problemas-do-cache.md) · Próximo:
-[O tópico que ninguém lê](05-mensageria-e-kafka.md)
+[O pedidos caiu e eu não consegui criar um evento](05-problema-da-chamada-direta.md)
