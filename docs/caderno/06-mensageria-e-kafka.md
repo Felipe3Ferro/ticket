@@ -1,11 +1,11 @@
 # O tópico que ninguém lê
 
-*Capítulo 6 de 11 · 8 min de leitura · precisa do T1 e do T3*
+*Capítulo 6 de 11 · 8 min de leitura · precisa do T1, do T2 e do T3, com pelo menos um evento criado*
 
 O [capítulo 5](05-problema-da-chamada-direta.md) mostrou o problema: avisando o pedidos por
-HTTP, o catálogo herda a queda e a lentidão dele. Aqui entra a solução, o Kafka. O capítulo
-termina com uma coisa que eu achei estranha até entender: um tópico que **ninguém lê**, e que
-está certo assim.
+HTTP, o catálogo herda a queda e a lentidão dele, e cada serviço novo mexe no código do
+catálogo. A conclusão foi que o catálogo não precisa da **resposta** do pedidos, só que ele
+**fique sabendo**. Aqui entra a solução, o Kafka.
 
 - - -
 
@@ -29,6 +29,21 @@ independência que mantém o desacoplamento.
 
 ## Vendo um tópico nascer
 
+Para repetir os comandos abaixo, monte a [bancada do índice](00-indice.md#antes-de-começar-a-bancada):
+infra no ar, catálogo no T1 e pedidos no T2. A bancada **não cria nenhum evento**, então crie
+um agora, no **T3** (o terminal livre para digitar):
+
+```bash
+curl -s -X POST http://localhost:8081/api/v1/eventos \
+  -H 'Content-Type: application/json' \
+  -d '{"nome":"Show do Caderno","dataHora":"2030-12-31T20:00:00","local":"Estadio Teste",
+       "tiposIngresso":[{"nomeSetor":"Pista","preco":100.00,"quantidadeDisponivel":50}]}'
+```
+
+A resposta é o evento criado, com o campo `id`. **Guarde esse id**: ele é usado mais abaixo,
+no `DELETE`. Criar o evento é também o que faz o catálogo publicar no Kafka e o tópico
+`evento.criado` nascer.
+
 Perguntei ao broker quais tópicos existiam:
 
 ```bash
@@ -36,13 +51,38 @@ docker exec ticket-kafka-1 /opt/kafka/bin/kafka-topics.sh \
   --bootstrap-server localhost:9092 --list
 ```
 
+| Parte do comando | O que faz |
+|------------------|-----------|
+| `docker exec ticket-kafka-1` | Roda o comando que vem depois **dentro do container** do Kafka. A ferramenta não está instalada na sua máquina |
+| `/opt/kafka/bin/kafka-topics.sh` | O programa do Kafka que cria, lista e apaga tópicos |
+| `--bootstrap-server localhost:9092` | O endereço do broker, visto de dentro do container |
+| `--list` | Só imprime o nome de cada tópico, um por linha |
+
 ```
 __consumer_offsets
 tickethigh.catalog.evento.criado
 ```
 
-Um tópico de negócio só — o `__consumer_offsets` é interno do Kafka. Então removi um evento,
-pegando um id de `GET /api/v1/eventos`:
+| Linha da saída | O que é | Quando passa a existir |
+|----------------|---------|------------------------|
+| `__consumer_offsets` | Tópico **interno** do Kafka: a caderneta onde ele anota, por consumer group, até onde cada leitor já leu | Quando o primeiro consumer se conecta, isto é, quando o pedidos (T2) sobe |
+| `tickethigh.catalog.evento.criado` | O tópico de negócio dos eventos criados | Quando o catálogo publica o primeiro evento criado |
+
+A lista depende do que já rodou. Um Kafka recém-criado, com nada rodando, devolve **nada**:
+nenhum tópico existe até alguém usar. E os volumes do Docker guardam os tópicos entre uma
+subida e outra, então tópicos de execuções anteriores (como `evento.removido`) já aparecem na
+primeira listagem. O texto abaixo parte de um Kafka em que só `evento.criado` existe.
+
+Então removi um evento. Para repetir, use o `id` do evento que você criou acima. Se perdeu
+o id, ele aparece na lista:
+
+```bash
+curl -s http://localhost:8081/api/v1/eventos
+```
+
+O id do comando abaixo é do evento que eu criei e **não existe no seu banco**: com ele a
+resposta é `DELETE 404` (evento não encontrado), nada é removido e nada é publicado. Troque
+pelo seu:
 
 ```bash
 curl -s -o /dev/null -w "DELETE %{http_code}\n" -X DELETE \
@@ -51,12 +91,22 @@ docker exec ticket-kafka-1 /opt/kafka/bin/kafka-topics.sh \
   --bootstrap-server localhost:9092 --list
 ```
 
+| Parte do `curl` | O que faz |
+|-----------------|-----------|
+| `-s` | Silencioso: sem barra de progresso |
+| `-o /dev/null` | Joga fora o corpo da resposta |
+| `-w "DELETE %{http_code}\n"` | Imprime só o código HTTP, com o texto `DELETE` na frente |
+| `-X DELETE` | Usa o método `DELETE` (remover) em vez do `GET` padrão |
+
 ```
 DELETE 204
 __consumer_offsets
 tickethigh.catalog.evento.criado
 tickethigh.catalog.evento.removido      # não existia 10 segundos atrás
 ```
+
+`204` quer dizer "feito, e não há corpo para devolver": o evento foi removido. As três linhas
+seguintes são a mesma listagem de antes, agora com uma a mais.
 
 O tópico `evento.removido` passou a existir porque alguém publicou nele pela primeira vez.
 Ninguém o criou à mão, não há script de setup, não há migration de tópico.
@@ -78,6 +128,14 @@ docker exec ticket-kafka-1 /opt/kafka/bin/kafka-console-consumer.sh \
   --bootstrap-server localhost:9092 --topic tickethigh.catalog.evento.removido \
   --from-beginning --property print.headers=true --timeout-ms 5000
 ```
+
+| Parte do comando | O que faz |
+|------------------|-----------|
+| `kafka-console-consumer.sh` | Um consumer de linha de comando: lê mensagens de um tópico e imprime |
+| `--topic tickethigh.catalog.evento.removido` | De qual tópico ler |
+| `--from-beginning` | Começa da **primeira** mensagem guardada. Sem isso, só mostraria as que chegassem depois |
+| `--property print.headers=true` | Imprime os headers antes do conteúdo |
+| `--timeout-ms 5000` | Desiste e encerra se passarem 5 segundos sem mensagem nova |
 
 ```
 mensagem-id:a5b63a48-3067-4cf4-a74a-9ac906e80d23    {"id": "14e37eea-17e5-4321-9566-0dbdaff2c807",
