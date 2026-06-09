@@ -17,15 +17,16 @@ public class OutboxRelay {
 
   private static final long TIMEOUT_CONFIRMACAO_SEGUNDOS = 10;
   private static final int TAMANHO_LOTE = 100;
-  // private static final long INTERVALO_MS = 1000;
+  private static final long INTERVALO_MS = 1000;
 
   private final OutboxEventoRepository outboxEventoRepository;
   private final EventoProducer eventoProducer;
 
   // ⚠️ TEMPORÁRIO, só para estudo: rodando à meia-noite para o relay não poluir o log com a
   // consulta de bilhetes pendentes a cada segundo. Enquanto estiver assim, NADA é publicado
-  // no Kafka. Reverter para: @Scheduled(fixedDelay = INTERVALO_MS)
-  @Scheduled(cron = "0 0 0 * * *")
+  // no Kafka. Reverter para:
+  @Scheduled(fixedDelay = INTERVALO_MS)
+  // @Scheduled(cron = "0 0 0 * * *")
   public void publicarPendentes() {
     List<OutboxEvento> pendentes =
         outboxEventoRepository.findByEnviadoEmIsNullOrderByCriadoEmAsc(
