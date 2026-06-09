@@ -72,6 +72,44 @@ class EstoqueConcorrenciaTest {
     eventoRepository.deleteById(eventoId);
   }
 
+  private int estoqueAtual() {
+    return tipoIngressoRepository.findById(tipoIngressoId).orElseThrow().getQuantidadeDisponivel();
+  }
+
+  // Todos os compradores esperam o tiro de largada para entrarem juntos no método.
+  private Resultado dispararCompradores(Consumer<UUID> reserva) throws Exception {
+    ExecutorService pool = Executors.newFixedThreadPool(COMPRADORES);
+    CountDownLatch largada = new CountDownLatch(1);
+    AtomicInteger vendidos = new AtomicInteger();
+    AtomicInteger recusados = new AtomicInteger();
+
+    List<Future<Void>> compradores = new ArrayList<>();
+    for (int i = 0; i < COMPRADORES; i++) {
+      Callable<Void> comprador =
+          () -> {
+            largada.await();
+            try {
+              reserva.accept(tipoIngressoId);
+              vendidos.incrementAndGet();
+            } catch (EstoqueInsuficienteException e) {
+              recusados.incrementAndGet();
+            }
+            return null;
+          };
+      compradores.add(pool.submit(comprador));
+    }
+
+    largada.countDown();
+    for (Future<Void> comprador : compradores) {
+      comprador.get(30, TimeUnit.SECONDS);
+    }
+    pool.shutdown();
+
+    return new Resultado(vendidos.get(), recusados.get());
+  }
+
+  private record Resultado(int vendidos, int recusados) {}
+
   @Test
   @DisplayName(
       "Deve vender no máximo o estoque inicial quando 50 compradores disputam 10 ingressos")
@@ -135,41 +173,5 @@ class EstoqueConcorrenciaTest {
     assertThat(estoqueFinal).isZero();
   }
 
-  private int estoqueAtual() {
-    return tipoIngressoRepository.findById(tipoIngressoId).orElseThrow().getQuantidadeDisponivel();
-  }
 
-  // Todos os compradores esperam o tiro de largada para entrarem juntos no método.
-  private Resultado dispararCompradores(Consumer<UUID> reserva) throws Exception {
-    ExecutorService pool = Executors.newFixedThreadPool(COMPRADORES);
-    CountDownLatch largada = new CountDownLatch(1);
-    AtomicInteger vendidos = new AtomicInteger();
-    AtomicInteger recusados = new AtomicInteger();
-
-    List<Future<Void>> compradores = new ArrayList<>();
-    for (int i = 0; i < COMPRADORES; i++) {
-      Callable<Void> comprador =
-          () -> {
-            largada.await();
-            try {
-              reserva.accept(tipoIngressoId);
-              vendidos.incrementAndGet();
-            } catch (EstoqueInsuficienteException e) {
-              recusados.incrementAndGet();
-            }
-            return null;
-          };
-      compradores.add(pool.submit(comprador));
-    }
-
-    largada.countDown();
-    for (Future<Void> comprador : compradores) {
-      comprador.get(30, TimeUnit.SECONDS);
-    }
-    pool.shutdown();
-
-    return new Resultado(vendidos.get(), recusados.get());
-  }
-
-  private record Resultado(int vendidos, int recusados) {}
 }
