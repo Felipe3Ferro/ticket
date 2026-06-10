@@ -31,7 +31,7 @@ São **57 testes**, 54 no catálogo e 3 no pedidos:
 | `CacheComErroConcorrenciaTest` | 5 | `@SpringBootTest` + Postgres e Redis reais | 3 |
 | `CacheRedisForaDoArTest` | 4 | `@SpringBootTest` + Postgres real, sem Redis | 4 |
 | `TicketApplicationTests` | 2 | `@SpringBootTest` | 1 |
-| `EventoProducerTest` | 2 | Unitário (Mockito) | 6, 7 |
+| `EventoProducerTest` | 2 | Unitário (Mockito) | 7 |
 | `EventoServiceTest` (orders) | 2 | Unitário (Mockito) | 8 |
 | `EventoKafkaIntegrationTest` | 1 | Kafka embutido | 6 |
 | `TicketOrdersApplicationTests` | 1 | `@SpringBootTest` | 1 |
@@ -152,12 +152,12 @@ outbox, DLT e `EstoqueServiceTest`.
 
 ## O próximo passo
 
-A etapa 2 do [roteiro](../roteiro-proximas-etapas.md): o **pedido** no `ticket-orders`, com
+A etapa 2 do [roteiro](../../roteiro-proximas-etapas.md): o **pedido** no `ticket-orders`, com
 Outbox próprio — porque agora o pedidos precisa publicar, e publicar sem Outbox seria repetir
 exatamente o erro do capítulo 7 do outro lado da plataforma. Depois disso, a saga que pede a
 reserva ao catálogo, que é o que finalmente liga o estoque do capítulo 10 a um endpoint de
 verdade.
 
 ---
-Anterior: [Vendi 50 ingressos de um estoque de 10](10-concorrencia-e-estoque.md) · Índice:
-[00-indice.md](00-indice.md)
+Anterior: [Vendi 50 ingressos de um estoque de 10](../10-concorrencia-e-estoque/10-concorrencia-e-estoque.md) · Índice:
+[00-indice.md](../00-indice.md)

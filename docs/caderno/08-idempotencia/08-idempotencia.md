@@ -1,4 +1,4 @@
-# A mesma mensagem, quatro vezes
+# Duplicate Message (mensagem duplicada)
 
 *Capítulo 8 de 11 · 8 min de leitura · precisa do T1, do T2 (`make orders-dev`) e do T3*
 
@@ -211,5 +211,5 @@ exceção — e essa escolha de "linhas afetadas como decisão de negócio" vai 
 capítulo 10, resolvendo um problema que não tem nada a ver com mensageria.
 
 ---
-Anterior: [Desliguei o Kafka e a API respondeu 201](07-dual-write-e-outbox.md) · Próximo:
-[Um, dois, quatro, oito](09-falhas-retentativas-e-dlt.md)
+Anterior: [Dual Write (gravação dupla)](../07-dual-write-e-outbox/07-dual-write-e-outbox.md) · Próximo:
+[Silent Failure (falha silenciosa)](../09-falhas-retentativas-e-dlt/09-falhas-retentativas-e-dlt.md)

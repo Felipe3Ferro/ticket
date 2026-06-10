@@ -2,7 +2,7 @@
 
 *Capítulo 4 de 11 · 6 min de leitura · só precisa do Docker aberto*
 
-O [capítulo 3](03-problemas-do-cache.md) mostrou três jeitos de o cache entregar um dado errado
+O [capítulo 3](../03-problemas-do-cache/03-problemas-do-cache.md) mostrou três jeitos de o cache entregar um dado errado
 ou derrubar a leitura. Este mostra a solução de cada um, que é a usada pela aplicação. O código
 com defeito continua nos testes, para dar para rodar os dois e comparar.
 
@@ -53,9 +53,9 @@ A ordem entre A e B é a mesma do capítulo 3. O que muda é que a gravação at
 chave que ninguém mais pede, e o TTL a apaga depois.
 
 Quem calcula a chave é a classe
-[`VersaoCache`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/infra/config/VersaoCache.java),
+[`VersaoCache`](../../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/infra/config/VersaoCache.java),
 chamada pela própria anotação no
-[`EventoService`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/app/service/EventoService.java):
+[`EventoService`](../../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/app/service/EventoService.java):
 
 ```java
 @Cacheable(value = CacheConstants.CACHE_EVENTO, key = "@versaoCache.chaveDoEvento(#id)")
@@ -155,7 +155,7 @@ Na pasta `ticket-catalog`:
 No corrigido, a cópia velha **foi gravada** (`chaveAntiga=true`), mas a próxima leitura não a
 encontra.
 
-O [`CacheRedisForaDoArTest`](../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/CacheRedisForaDoArTest.java)
+O [`CacheRedisForaDoArTest`](../../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/CacheRedisForaDoArTest.java)
 aponta para uma porta sem Redis e mostra os dois comportamentos: a leitura com erro falha, e a
 corrigida lê, lista e remove normalmente.
 
@@ -178,5 +178,5 @@ corrigida lê, lista e remove normalmente.
   pacotes conhecidos.
 
 ---
-Anterior: [O evento removido que continuava no ar](03-problemas-do-cache.md) · Próximo:
-[O pedidos caiu e eu não consegui criar um evento](05-problema-da-chamada-direta.md)
+Anterior: [O evento removido que continuava no ar](../03-problemas-do-cache/03-problemas-do-cache.md) · Próximo:
+[O pedidos caiu e eu não consegui criar um evento](../05-problema-da-chamada-direta/05-problema-da-chamada-direta.md)

@@ -144,7 +144,7 @@ quem envia não espera.
 
 São **dois serviços**, cada um um programa à parte, e cada um com **seu próprio banco**. Dá
 para provar a separação perguntando aos dois bancos que tabelas eles têm (precisa de
-`make infra-up`; veja o [índice](00-indice.md)):
+`make infra-up`; veja o [índice](../00-indice.md)):
 
 ```bash
 docker exec ticket-postgres-1 psql -U myuser -d ticketdb -c '\dt'
@@ -173,11 +173,11 @@ do caderno:
 
 | Ferramenta | O que ganha | O problema que abre | Capítulo |
 |------------|-------------|---------------------|----------|
-| Cache | Tempo de resposta, alívio do banco | Dado velho; atualizações concorrentes | [2](02-cache-leitura-sob-carga.md), [3](03-problemas-do-cache.md) e [4](04-solucoes-do-cache.md) |
-| Mensageria | Independência entre serviços | Como o catálogo publica sem perder nem inventar avisos | [5](05-problema-da-chamada-direta.md), [6](06-mensageria-e-kafka.md) e [7](07-dual-write-e-outbox.md) |
-| Mensageria | — | A mesma mensagem chegando mais de uma vez | [8](08-idempotencia.md) |
-| Mensageria | — | Mensagem que falha sempre, e quando desistir | [9](09-falhas-retentativas-e-dlt.md) |
-| Muitos usuários | — | Vender mais ingressos do que o estoque | [10](10-concorrencia-e-estoque.md) |
+| Cache | Tempo de resposta, alívio do banco | Dado velho; atualizações concorrentes | [2](../02-cache-leitura-sob-carga/02-cache-leitura-sob-carga.md), [3](../03-problemas-do-cache/03-problemas-do-cache.md) e [4](../04-solucoes-do-cache/04-solucoes-do-cache.md) |
+| Mensageria | Independência entre serviços | Como o catálogo publica sem perder nem inventar avisos | [5](../05-problema-da-chamada-direta/05-problema-da-chamada-direta.md), [6](../06-mensageria-e-kafka/06-mensageria-e-kafka.md) e [7](../07-dual-write-e-outbox/07-dual-write-e-outbox.md) |
+| Mensageria | — | A mesma mensagem chegando mais de uma vez | [8](../08-idempotencia/08-idempotencia.md) |
+| Mensageria | — | Mensagem que falha sempre, e quando desistir | [9](../09-falhas-retentativas-e-dlt/09-falhas-retentativas-e-dlt.md) |
+| Muitos usuários | — | Vender mais ingressos do que o estoque | [10](../10-concorrencia-e-estoque/10-concorrencia-e-estoque.md) |
 
 - - -
 
@@ -190,5 +190,5 @@ perguntar a ele o que já se sabe (cache). A segunda é não deixar um serviço 
 (mensageria). As duas trocam simplicidade por velocidade e independência, e o preço é real.
 
 ---
-Próximo: [Trezentos milissegundos é uma eternidade](02-cache-leitura-sob-carga.md) · Índice:
-[00-indice.md](00-indice.md)
+Próximo: [Trezentos milissegundos é uma eternidade](../02-cache-leitura-sob-carga/02-cache-leitura-sob-carga.md) · Índice:
+[00-indice.md](../00-indice.md)

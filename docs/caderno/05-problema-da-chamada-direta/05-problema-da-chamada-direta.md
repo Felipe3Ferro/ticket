@@ -5,7 +5,7 @@
 Até aqui, tudo acontecia dentro do catálogo. Este capítulo mostra o que quebra quando ele
 precisa **avisar outro serviço**, e faz isso do jeito mais óbvio: uma chamada HTTP. Essa versão
 existe apenas num teste, para o erro poder ser visto. A solução está no
-[capítulo 6](06-mensageria-e-kafka.md).
+[capítulo 6](../06-mensageria-e-kafka/06-mensageria-e-kafka.md).
 
 - - -
 
@@ -127,7 +127,7 @@ tenha mudado nos eventos em si.
 
 ## Reproduzindo
 
-O [`ChamadaDiretaComErroTest`](../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/ChamadaDiretaComErroTest.java)
+O [`ChamadaDiretaComErroTest`](../../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/ChamadaDiretaComErroTest.java)
 usa um Postgres descartável (Testcontainers) e um pedidos falso, um servidor HTTP que o teste liga, desliga e atrasa:
 
 ```bash
@@ -155,5 +155,5 @@ O problema 3 não tem teste: ele é de manutenção do código.
   sabendo**, mais cedo ou mais tarde. É essa diferença que o próximo capítulo explora.
 
 ---
-Anterior: [O leitor atrasado grava onde ninguém lê](04-solucoes-do-cache.md) · Próximo:
-[O tópico que ninguém lê](06-mensageria-e-kafka.md)
+Anterior: [O leitor atrasado grava onde ninguém lê](../04-solucoes-do-cache/04-solucoes-do-cache.md) · Próximo:
+[O tópico que ninguém lê](../06-mensageria-e-kafka/06-mensageria-e-kafka.md)

@@ -2,10 +2,10 @@
 
 *Capítulo 3 de 11 · 6 min de leitura · só precisa do Docker aberto*
 
-O [capítulo 2](02-cache-leitura-sob-carga.md) mostrou como o cache funciona e quanto ele ganha.
+O [capítulo 2](../02-cache-leitura-sob-carga/02-cache-leitura-sob-carga.md) mostrou como o cache funciona e quanto ele ganha.
 Este mostra os problemas do cache mais simples, o que só **apaga** a cópia. Ele existe apenas nos
 testes, para o erro poder ser visto. A solução, que a aplicação usa, está no
-[capítulo 4](04-solucoes-do-cache.md).
+[capítulo 4](../04-solucoes-do-cache/04-solucoes-do-cache.md).
 
 - - -
 
@@ -38,7 +38,7 @@ requisição, mas sob milhares delas por segundo deixa de ser rara.
 ### Reproduzindo o problema num teste
 
 Uma corrida real depende de sorte. Por isso o teste **força a ordem**.
-[`CacheComErroConcorrenciaTest`](../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/CacheComErroConcorrenciaTest.java)
+[`CacheComErroConcorrenciaTest`](../../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/CacheComErroConcorrenciaTest.java)
 usa Postgres e Redis reais. Para rodar só ele:
 
 ```bash
@@ -107,9 +107,9 @@ outro que mexe no cache, porque o commit fica para o final do método de fora:
 | 4 | **Commit**: sai do banco, fica no cache | **Rollback**: sai do banco, fica no cache |
 | Resultado | Cache mostra um evento **removido** | Cache mostra um evento que **nunca existiu** |
 
-O [`CacheComErroConcorrenciaTest`](../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/CacheComErroConcorrenciaTest.java)
+O [`CacheComErroConcorrenciaTest`](../../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/CacheComErroConcorrenciaTest.java)
 reproduz os dois, usando o
-[`EventoServiceComErro`](../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/EventoServiceComErro.java).
+[`EventoServiceComErro`](../../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/app/service/EventoServiceComErro.java).
 O `TransactionTemplate` (do Spring) faz o papel do método de fora:
 
 ```java
@@ -176,5 +176,5 @@ para os ingressos de cada evento, 51 consultas no total.
 - O cache não resolve consulta ruim.
 
 ---
-Anterior: [Trezentos milissegundos é uma eternidade](02-cache-leitura-sob-carga.md) · Próximo:
-[O leitor atrasado grava onde ninguém lê](04-solucoes-do-cache.md)
+Anterior: [Trezentos milissegundos é uma eternidade](../02-cache-leitura-sob-carga/02-cache-leitura-sob-carga.md) · Próximo:
+[O leitor atrasado grava onde ninguém lê](../04-solucoes-do-cache/04-solucoes-do-cache.md)

@@ -1,4 +1,4 @@
-# Um, dois, quatro, oito
+# Silent Failure (falha silenciosa)
 
 *Capítulo 9 de 11 · 8 min de leitura · precisa do T1, T2 e T3, mais um T4 para ler a DLT*
 
@@ -6,8 +6,8 @@ A idempotência do capítulo 8 garantiu que repetir é seguro. Ela não disse **
 repetir, nem quanto esperar entre as tentativas, nem o que fazer com a mensagem que nunca vai
 dar certo.
 
-Liguei uma falha de propósito e cronometrei as entregas. Os intervalos vieram num padrão tão
-limpo que dá o título do capítulo.
+Liguei uma falha de propósito e cronometrei as entregas. Os intervalos vieram num padrão
+limpo demais para ser acaso.
 
 - - -
 
@@ -191,5 +191,5 @@ some. Processar exige alguém corrigir a causa e reenviar, e aí a idempotência
 duplicar o que já tinha dado certo.
 
 ---
-Anterior: [A mesma mensagem, quatro vezes](08-idempotencia.md) · Próximo:
-[Vendi 50 ingressos de um estoque de 10](10-concorrencia-e-estoque.md)
+Anterior: [Duplicate Message (mensagem duplicada)](../08-idempotencia/08-idempotencia.md) · Próximo:
+[Vendi 50 ingressos de um estoque de 10](../10-concorrencia-e-estoque/10-concorrencia-e-estoque.md)

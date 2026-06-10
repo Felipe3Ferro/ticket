@@ -120,4 +120,4 @@ As duas dependências que já estão no nosso `build.gradle`:
 
 ---
 Relacionados: [Guia de testes](guia-de-testes.md) ·
-[O mapa do que não é provado](caderno/11-testes-e-proximos-passos.md)
+[O mapa do que não é provado](caderno/11-testes-e-proximos-passos/11-testes-e-proximos-passos.md)

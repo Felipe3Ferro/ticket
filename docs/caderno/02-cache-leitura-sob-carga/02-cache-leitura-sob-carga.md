@@ -2,11 +2,11 @@
 
 *Capítulo 2 de 11 · 6 min de leitura · precisa do T1 e do T3, com pelo menos um evento criado*
 
-O [capítulo 1](01-ponto-de-partida.md) apresentou o problema: mil pessoas fazendo a mesma
+O [capítulo 1](../01-ponto-de-partida/01-ponto-de-partida.md) apresentou o problema: mil pessoas fazendo a mesma
 pergunta viram mil consultas idênticas ao banco, e o banco vira o gargalo. A solução foi o
 **cache**. Este capítulo mostra como ele funciona por dentro, mede o ganho e explica como a
 cópia é apagada quando o dado muda. Os problemas que ele traz estão no
-[capítulo 3](03-problemas-do-cache.md).
+[capítulo 3](../03-problemas-do-cache/03-problemas-do-cache.md).
 
 - - -
 
@@ -93,12 +93,12 @@ chamadas 2 e 3 **não há `SET`**: nenhuma ida ao banco.
 
 Repare em `eventos` (plural, a lista) contra `evento` (singular, um só). A chave sempre segue
 o formato `<nome do cache>::<identificação>`. O `v` no final é a versão: o
-[capítulo 4](04-solucoes-do-cache.md) explica por que ela existe.
+[capítulo 4](../04-solucoes-do-cache/04-solucoes-do-cache.md) explica por que ela existe.
 
 ### Onde isso está no código
 
 Tudo é uma anotação do Spring (o framework que organiza a aplicação Java), no
-[`EventoService`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/app/service/EventoService.java):
+[`EventoService`](../../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/app/service/EventoService.java):
 
 ```java
 // EventoService.java — listarEventos
@@ -117,7 +117,7 @@ service para interceptar a chamada. O código do método é irrelevante no hit.
 método, e `@versaoCache` é um objeto da aplicação, que aqui devolve o nome com a versão atual.
 
 Os nomes dos caches são constantes em
-[`CacheConstants`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/infra/config/CacheConstants.java)
+[`CacheConstants`](../../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/infra/config/CacheConstants.java)
 (`evento` e `eventos`), nunca texto solto, para uma chave não ser escrita de duas maneiras em
 dois lugares. Os ingressos (`/tipos-ingresso`) **não têm cache**: o que eles informam é preço e
 estoque, que mudam a cada venda. Cada cache tem seu prazo, e dá para vê-los no Redis:
@@ -150,7 +150,7 @@ chave **não existe** (ninguém a pediu ainda, foi invalidada ou já expirou).
 **Por que 5 minutos para a lista e 10 para o evento?** Porque a lista muda mais: criar ou
 remover *qualquer* evento a deixa errada, enquanto um evento individual só muda quando
 *aquele* evento muda. É uma decisão de negócio, definida em
-[`CacheConfig`](../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/infra/config/CacheConfig.java):
+[`CacheConfig`](../../../ticket-catalog/src/main/java/br/ferro/ticket/catalog/infra/config/CacheConfig.java):
 dado que muda mais tem prazo mais curto, e se uma invalidação for esquecida, o dado errado da
 lista dura menos.
 
@@ -170,7 +170,7 @@ simples é **apagá-la**, com uma anotação:
 })
 ```
 
-Apagar não basta com acessos simultâneos, como mostra o [capítulo 3](03-problemas-do-cache.md).
+Apagar não basta com acessos simultâneos, como mostra o [capítulo 3](../03-problemas-do-cache/03-problemas-do-cache.md).
 Por isso a aplicação **troca a versão**: a cópia antiga fica lá, mas ninguém mais a pede.
 
 Quando o dado aparece em várias visões, a invalidação precisa alcançar todas. Remover um ingresso
@@ -194,8 +194,8 @@ invalidação; define o teto do prejuízo quando ela falha.
 - Quando o dado muda, a cópia precisa sair de uso (invalidação).
 - O TTL limita o estrago quando a invalidação falha.
 
-Os problemas que o cache traz estão no [capítulo 3](03-problemas-do-cache.md).
+Os problemas que o cache traz estão no [capítulo 3](../03-problemas-do-cache/03-problemas-do-cache.md).
 
 ---
-Anterior: [Por que esta plataforma existe](01-ponto-de-partida.md) · Próximo:
-[O evento removido que continuava no ar](03-problemas-do-cache.md)
+Anterior: [Por que esta plataforma existe](../01-ponto-de-partida/01-ponto-de-partida.md) · Próximo:
+[O evento removido que continuava no ar](../03-problemas-do-cache/03-problemas-do-cache.md)

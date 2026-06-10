@@ -174,4 +174,4 @@ peça redundante instalada.
 ---
 Relacionados: [`roteiro-proximas-etapas.md`](roteiro-proximas-etapas.md) ·
 [`caderno/00-indice.md`](caderno/00-indice.md) ·
-[`caderno/07-dual-write-e-outbox.md`](caderno/07-dual-write-e-outbox.md)
+[`caderno/07-dual-write-e-outbox`](caderno/07-dual-write-e-outbox/07-dual-write-e-outbox.md)
