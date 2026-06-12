@@ -74,6 +74,14 @@ class EventoKafkaIntegrationTest {
             .filter(r -> mensagem.equals(r.value()))
             .findFirst()
             .orElseThrow();
+    String idNoHeader =
+        new String(
+            recebido.headers().lastHeader(MensagemHeaders.ID_MENSAGEM).value(),
+            StandardCharsets.UTF_8);
+    System.out.println(
+        "[LAB] lido do broker: topico=" + recebido.topic()
+            + " mensagem-id=" + idNoHeader
+            + " payload=" + recebido.value());
     assertThat(recebido.headers().lastHeader(MensagemHeaders.ID_MENSAGEM).value())
         .isEqualTo(idMensagem.toString().getBytes(StandardCharsets.UTF_8));
     consumer.close();
