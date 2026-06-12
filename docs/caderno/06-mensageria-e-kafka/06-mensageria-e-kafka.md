@@ -2,7 +2,7 @@
 
 *Capítulo 6 de 11 · 8 min de leitura · precisa do T1, do T2 e do T3, com pelo menos um evento criado*
 
-O [capítulo 5](05-problema-da-chamada-direta.md) mostrou o problema: avisando o pedidos por
+O [capítulo 5](../05-problema-da-chamada-direta/05-problema-da-chamada-direta.md) mostrou o problema: avisando o pedidos por
 HTTP, o catálogo herda a queda e a lentidão dele, e cada serviço novo mexe no código do
 catálogo. A conclusão foi que o catálogo não precisa da **resposta** do pedidos, só que ele
 **fique sabendo**. Aqui entra a solução, o Kafka.
@@ -29,7 +29,7 @@ independência que mantém o desacoplamento.
 
 ## Vendo um tópico nascer
 
-Para repetir os comandos abaixo, monte a [bancada do índice](00-indice.md#antes-de-começar-a-bancada):
+Para repetir os comandos abaixo, monte a [bancada do índice](../00-indice.md#antes-de-começar-a-bancada):
 infra no ar, catálogo no T1 e pedidos no T2. A bancada **não cria nenhum evento**, então crie
 um agora, no **T3** (o terminal livre para digitar):
 
@@ -195,34 +195,68 @@ public CompletableFuture<SendResult<String, String>> enviar(
 ```
 
 O `send` não espera o broker: entrega a uma fila interna e devolve um `CompletableFuture`, que
-é uma promessa de resultado. Isso é o que dá a velocidade, e a velocidade tem quatro preços.
+é uma promessa de resultado. Isso é o que dá a velocidade, e a velocidade tem quatro preços:
 
-A **consistência eventual**: o pedidos vê o fato depois, não na mesma hora. **Duas gravações
-sem commit comum**, banco e Kafka, que é o capítulo 7. A mensagem **pode duplicar**, porque
-para nunca perder o Kafka aceita entregar mais de uma vez — capítulo 8. E a **falha
-silenciosa**: se o leitor quebra, ninguém é avisado sem tratamento explícito, capítulo 9.
+1. **Consistência eventual**: o pedidos vê o fato depois, não na mesma hora. Nesse intervalo os
+   dois serviços **discordam**: o evento já existe no catálogo, e o pedidos ainda não o conhece.
+   Com tudo no ar, isso dura cerca de 1 segundo. Com o pedidos fora do ar, a mensagem espera
+   por ele no Kafka, mas não para sempre: o broker a guarda por 7 dias, por padrão, e depois a
+   **descarta**, mesmo que ninguém a tenha lido.
+2. **Duas gravações sem commit comum**: o `@Transactional` só vale para o banco, então banco e
+   Kafka podem divergir. Ou o evento é salvo e ninguém é avisado (**evento perdido**), ou o
+   aviso sai e o `COMMIT` falha (**evento fantasma**: o pedidos conhece um evento que não
+   existe). A solução é o [capítulo 7](../07-dual-write-e-outbox/07-dual-write-e-outbox.md).
+3. **Mensagem duplicada**: se o serviço cai depois de fazer o trabalho e antes de anotar que
+   fez, ele repete ao voltar. O projeto aceita isso porque repetida dá para descartar, e
+   perdida não dá para recuperar. A ordem dos dois passos é uma escolha:
 
-O `whenComplete` parece resolver o primeiro desses problemas, e é aí que a armadilha mora: ele
+   | Ordem | Garantia | Risco |
+   |-------|----------|-------|
+   | Trabalho e depois anotação (**a nossa**) | *At-least-once*: pelo menos uma vez | Repetir |
+   | Anotação e depois trabalho | *At-most-once*: no máximo uma vez | Perder |
+
+   Quem descarta a repetida é o consumer ([capítulo 8](../08-idempotencia/08-idempotencia.md)).
+4. **Falha silenciosa**: se o pedidos dá erro ao processar a mensagem, o catálogo não fica
+   sabendo, porque já respondeu `201`. Por padrão, o Spring Kafka tenta 10 vezes, desiste e
+   avança para a próxima: a mensagem se perde e só sobra uma linha no log. A solução é guardar
+   a mensagem que falhou, com o motivo, antes de avançar
+   ([capítulo 9](../09-falhas-retentativas-e-dlt/09-falhas-retentativas-e-dlt.md)).
+
+O `whenComplete` parece resolver o segundo desses problemas, e é aí que a armadilha mora: ele
 **informa** o resultado, mas não desfaz nada. Quando ele avisa que o Kafka não recebeu, o
 `COMMIT` do banco já aconteceu. Saber da falha e não poder reagir a ela é uma forma
 particularmente irritante de impotência, e é exatamente de onde o próximo capítulo começa.
 
-- - -
+## Reproduzindo sem o terminal
 
-Do que este capítulo afirma, duas coisas estão provadas automaticamente. O `EventoProducerTest`
-(Mockito) garante que o registro sai com o tópico, o payload e o header `mensagem-id`, e que
-quando o Kafka falha o `enviar` devolve um futuro **com erro** — essa segunda parte importa
-mais do que parece, porque é ela que impede o relay do capítulo 7 de marcar um bilhete como
-enviado sem ter sido. O `EventoKafkaIntegrationTest` prova que a mensagem chega mesmo a um
-broker, usando um Kafka embutido.
+O laboratório acima foi feito à mão. O
+[`EventoKafkaIntegrationTest`](../../../ticket-catalog/src/test/java/br/ferro/ticket/catalog/infra/messaging/EventoKafkaIntegrationTest.java)
+faz o mesmo caminho sozinho, com um **Kafka embutido** (um broker de verdade que o teste liga
+e desliga). Precisa do Docker, porque sobe também Postgres e Redis descartáveis:
 
 ```bash
-cd ticket-catalog && ./gradlew test --tests '*EventoProducerTest'
+cd ticket-catalog && ./gradlew test --tests '*.EventoKafkaIntegrationTest' -i | grep LAB
 ```
 
-Se você rodar isso, vai ver um `ERRO CRÍTICO ... Kafka não recebeu` no log. É de propósito: o
-teste simula a falha. Um `ERROR` em log de teste nem sempre é problema real.
+```
+[LAB] lido do broker: topico=tickethigh.catalog.evento.criado
+      mensagem-id=38e7cb66-c4a7-4664-bbfc-3a40338c8dfd payload={"nome":"Show de Rock"}
+```
+
+É a mesma coisa que o `kafka-console-consumer.sh` mostrou: o header `mensagem-id` fora do
+conteúdo e o JSON como payload.
+
+| No terminal | No teste |
+|-------------|----------|
+| `POST /eventos` faz o catálogo publicar | Chama `eventoProducer.enviar(...)` direto |
+| `kafka-console-consumer.sh --from-beginning` | Um consumer próprio lê o tópico (`KafkaTestUtils.getRecords`) |
+| Conferir o header `mensagem-id` e o JSON | Asserção do payload e do header `ID_MENSAGEM` |
+
+Duas coisas o teste **não** prova. Ele cria o tópico de antemão (`topics = ...` no
+`@EmbeddedKafka`), então não mostra o tópico nascendo na primeira publicação. E chama o producer
+direto, sem passar pelo `POST`, que é o caminho do capítulo 7. Essas duas ficam provadas só
+pelo laboratório manual.
 
 ---
-Anterior: [O pedidos caiu e eu não consegui criar um evento](05-problema-da-chamada-direta.md) ·
-Próximo: [Desliguei o Kafka e a API respondeu 201](07-dual-write-e-outbox.md)
+Anterior: [O pedidos caiu e eu não consegui criar um evento](../05-problema-da-chamada-direta/05-problema-da-chamada-direta.md) ·
+Próximo: [Dual Write (gravação dupla)](../07-dual-write-e-outbox/07-dual-write-e-outbox.md)
