@@ -161,14 +161,14 @@ int baixarEstoque(@Param("id") UUID id, @Param("quantidade") int quantidade);
 ```
 
 ```java
-// ticket-catalog/.../app/service/EstoqueService.java:64
+// ticket-catalog/.../app/service/EstoqueService.java:40
 @Transactional
 public void reservarAtomico(UUID tipoIngressoId, int quantidade) {
-  int linhasAfetadas = tipoIngressoRepository.baixarEstoque(tipoIngressoId, quantidade);
-  if (linhasAfetadas == 0) {
+  if (tipoIngressoRepository.baixarEstoque(tipoIngressoId, quantidade) == 0) {
     // Só no caminho de recusa: distingue "não existe" de "acabou o estoque".
-    if (!tipoIngressoRepository.existsById(tipoIngressoId)) throw new ResourceNotFoundException(...);
-    throw new EstoqueInsuficienteException(...);
+    throw tipoIngressoRepository.existsById(tipoIngressoId)
+        ? semEstoque(tipoIngressoId)
+        : naoEncontrado(tipoIngressoId);
   }
 }
 ```
@@ -187,6 +187,18 @@ flowchart LR
     end
 ```
 
+**As duas estão certas**: dá para escolher uma ou outra. O teste prova as duas com os mesmos
+números (10 vendidos, 40 recusados, estoque 0). A escolha é de custo, não de correção:
+
+| | `reservarComLock` | `reservarAtomico` |
+|---|---|---|
+| Como protege | `SELECT ... FOR UPDATE` trava a linha; o Java confere e grava | O `WHERE qtd >= n` confere dentro do próprio `UPDATE` |
+| Comandos no banco | 2 (`SELECT` + `UPDATE`) | 1 |
+| Tempo de trava | Do `SELECT` ao commit, com o Java no meio | Do `UPDATE` ao commit, sem nada no meio |
+| Sob carga | Fila maior | Fila menor |
+| Se outro código gravar sem travar | Quebra: a proteção depende de todos usarem `FOR UPDATE` | Continua certo |
+| Quando escolher | Regra complexa demais para caber num SQL | Regra simples como "tem estoque?" (o nosso caso) |
+
 E repare no que aquele `0` está fazendo. É o mesmíssimo papel do `0` do `registrarSeNova` no
 capítulo 8: **linhas afetadas como decisão de negócio**, em vez de exceção. Dois problemas que
 não têm nada em comum — duplicata de mensagem e venda concorrente — resolvidos pelo mesmo
@@ -197,8 +209,8 @@ Entre as opções que existem, o veredito:
 | Opção | Veredito |
 |-------|----------|
 | `synchronized` / semáforo / canal | Descartar: só vale em uma réplica |
-| `UPDATE` condicional | **Recomendada**: trava mínima, um comando, sem segunda fonte de verdade |
-| `FOR UPDATE` | Correta; boa quando a regra é complexa demais para caber num SQL |
+| `UPDATE` condicional | **Correta**, a recomendada para o nosso caso (tabela acima) |
+| `FOR UPDATE` | **Correta**, a alternativa para regra complexa (tabela acima) |
 | `@Version` (lock otimista) | Correta, mas sob disputa alta quase todos falham e repetem |
 | `DECR` no Redis | Rápida, mas cria **duas fontes de verdade** (Redis e Postgres) |
 | `SERIALIZABLE` | Descartar: pesado e exige repetição em tudo |
@@ -226,7 +238,7 @@ continuaria servindo o estoque antigo. Que é precisamente o aviso que o capítu
 quantidade de ingressos não deveria ser lida de um cache comum.
 
 ---
-Estado do roteiro: [`../roteiro-proximas-etapas.md`](../roteiro-proximas-etapas.md) (etapas 1 a 3)
+Estado do roteiro: [`roteiro-proximas-etapas.md`](../../roteiro-proximas-etapas.md) (etapas 1 a 3)
 
-Anterior: [Um, dois, quatro, oito](09-falhas-retentativas-e-dlt.md) · Próximo:
-[O mapa honesto do que não é provado](11-testes-e-proximos-passos.md)
+Anterior: [Silent Failure (falha silenciosa)](../09-falhas-retentativas-e-dlt/09-falhas-retentativas-e-dlt.md) · Próximo:
+[O mapa honesto do que não é provado](../11-testes-e-proximos-passos/11-testes-e-proximos-passos.md)

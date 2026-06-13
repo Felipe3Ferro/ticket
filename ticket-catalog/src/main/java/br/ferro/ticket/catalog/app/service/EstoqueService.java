@@ -18,21 +18,24 @@ public class EstoqueService {
 
   // ⚠️ Ingênuo de propósito (etapa 1 do roteiro): lê, confere em Java, subtrai e grava.
   // O SELECT não trava a linha, então duas transações leem o mesmo estoque e as duas
-  // vendem (lost update). Será substituído pelas versões corretas.
+  // vendem (lost update). Fica aqui para o EstoqueConcorrenciaTest provar a falha.
   @Transactional
   public void reservarIngenuo(UUID tipoIngressoId, int quantidade) {
     baixar(tipoIngressoRepository.findById(tipoIngressoId), tipoIngressoId, quantidade);
   }
 
-  // Lock pessimista: o SELECT já trava a linha (FOR UPDATE) até o commit. Correto, mas a
-  // trava dura enquanto o Java confere e grava, então sob carga forma fila.
+  // reservarComLock e reservarAtomico estão CORRETOS: dá para usar um ou outro. A diferença é
+  // o custo (tempo de trava, comandos no banco), comparado no capítulo 10 do caderno.
+
+  // Lock pessimista: o SELECT já trava a linha (FOR UPDATE) até o commit. A trava dura
+  // enquanto o Java confere e grava, então sob carga forma mais fila.
   @Transactional
   public void reservarComLock(UUID tipoIngressoId, int quantidade) {
     baixar(tipoIngressoRepository.buscarParaReserva(tipoIngressoId), tipoIngressoId, quantidade);
   }
 
-  // UPDATE condicional: a regra "tem estoque?" vai dentro do comando. A trava da linha dura
-  // só o tempo do UPDATE, sem nenhum código Java no meio.
+  // UPDATE condicional: a regra "tem estoque?" vai dentro do comando. A trava da linha vai do
+  // UPDATE ao commit, sem nenhum código Java no meio, então dura menos.
   @Transactional
   public void reservarAtomico(UUID tipoIngressoId, int quantidade) {
     if (tipoIngressoRepository.baixarEstoque(tipoIngressoId, quantidade) == 0) {
