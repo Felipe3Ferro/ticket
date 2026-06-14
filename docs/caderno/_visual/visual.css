@@ -1,0 +1,83 @@
+/* Estilo compartilhado pelos visual.html de cada capítulo. */
+:root {
+  --papel: #f5f3ee; --card: #fff; --linha: #dcd8cf; --tinta: #2b2a28; --fraco: #8a867d;
+  --roxo: #7c5cff; --roxo-bg: #efeaff; --verde: #2f9e62; --verde-bg: #e6f5ec;
+  --verm: #d94848; --verm-bg: #fdeaea; --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--papel); color: var(--tinta); font: 13px/1.5 var(--mono); }
+main { max-width: 920px; margin: 0 auto; padding: 32px 16px 64px; }
+a { color: var(--roxo); }
+header .num { color: var(--fraco); font-size: 11px; }
+h1 { font: 600 34px/1.1 system-ui, sans-serif; margin: 2px 0 6px; }
+.nav { margin-bottom: 4px; }
+.sub { color: var(--fraco); margin: 0 0 24px; font-size: 11.5px; }
+
+.card { background: var(--card); border: 1px solid var(--linha); border-radius: 14px;
+        padding: 20px 22px; margin-bottom: 20px; }
+.topo { display: grid; grid-template-columns: 230px 1fr; gap: 20px; }
+.card .num { color: var(--fraco); font-size: 11px; }
+h2 { font: 600 24px/1.15 system-ui, sans-serif; margin: 2px 0 6px; }
+.def { color: var(--roxo); margin: 0 0 8px; }
+.pm { margin: 0; padding: 0; list-style: none; color: var(--fraco); }
+.pm li::before { content: attr(data-s) " "; color: var(--tinta); }
+.codigo { color: var(--fraco); font-size: 11px; margin-top: 10px; }
+.codigo b, .codigo code { color: var(--tinta); font-weight: 500; font-family: var(--mono); }
+
+.abas { display: flex; gap: 6px; margin-bottom: 10px; flex-wrap: wrap; min-height: 4px; }
+.abas button, .ctl button { font: 12px var(--mono); border: 1px solid var(--linha);
+  background: #fff; border-radius: 6px; padding: 3px 9px; cursor: pointer; color: var(--tinta); }
+.abas button.sel { border-color: var(--roxo); background: var(--roxo-bg); color: var(--roxo); }
+
+.dg { display: grid; align-items: center; justify-items: center; gap: 22px 4px; min-height: 150px;
+      position: relative; }
+.n { border: 1.5px solid var(--tinta); border-radius: 7px; padding: 6px 10px; background: #fff;
+     text-align: center; min-width: 96px; max-width: 190px; transition: all .3s; position: relative; }
+.n.tracejado { border-style: dashed; color: var(--fraco); }
+.n small { display: block; color: var(--fraco); font-size: 10.5px; min-height: 1em; transition: color .3s; }
+.grupo { border: 1.5px dashed var(--fraco); border-radius: 10px; padding: 14px 8px 8px;
+         display: flex; gap: 6px; position: relative; transition: all .3s; }
+.grupo::before { content: attr(data-rotulo); position: absolute; top: -9px; left: 10px;
+                 background: #fff; padding: 0 4px; font-size: 10.5px; color: var(--fraco); }
+.arw { min-height: 1px; }
+
+/* as setas: linhas de borda a borda, desenhadas por baixo das caixas */
+.fios { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible;
+        pointer-events: none; }
+.fio line { stroke: #b3aea3; stroke-width: 1.5; transition: stroke .3s; }
+.fio polygon { fill: #b3aea3; transition: fill .3s; }
+.fio.falha line { stroke-dasharray: 4 3; }
+.fio.roxo line { stroke: var(--roxo); }  .fio.roxo polygon { fill: var(--roxo); }
+.fio.verde line { stroke: var(--verde); } .fio.verde polygon { fill: var(--verde); }
+.fio.verm line { stroke: var(--verm); }  .fio.verm polygon { fill: var(--verm); }
+.rotulos { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.rotulo { position: absolute; font-size: 10px; line-height: 1.2; color: var(--fraco);
+          background: var(--card); padding: 0 3px; white-space: nowrap; }
+
+.on  { border-color: var(--roxo); background: var(--roxo-bg); box-shadow: 0 0 0 4px #7c5cff22; }
+.ok  { border-color: var(--verde); background: var(--verde-bg); }
+.bad { border-color: var(--verm); background: var(--verm-bg); }
+.on small { color: var(--roxo); } .ok small { color: var(--verde); } .bad small { color: var(--verm); }
+.on { animation: pulsa 1.2s ease-in-out infinite; }
+@keyframes pulsa { 50% { box-shadow: 0 0 0 7px #7c5cff11; } }
+
+/* a bolinha que percorre o fluxo */
+.bola { position: absolute; left: 0; top: 0; width: 12px; height: 12px; margin: -6px 0 0 -6px;
+        border-radius: 50%; background: var(--roxo); box-shadow: 0 0 0 4px #7c5cff33, 0 0 10px #7c5cff88;
+        opacity: 0; pointer-events: none; z-index: 5; display: grid; place-items: center;
+        color: #fff; font-size: 10px; line-height: 1; transition: opacity .15s, width .15s, height .15s; }
+.bola.ok { background: var(--verde); box-shadow: 0 0 0 4px #2f9e6233, 0 0 10px #2f9e6288; }
+.bola.red, .bola.bad { background: var(--verm); box-shadow: 0 0 0 4px #d9484833, 0 0 10px #d9484888; }
+.bola.x { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+
+.rodape { display: flex; align-items: center; gap: 12px; margin-top: 14px;
+          border-top: 1px solid var(--linha); padding-top: 10px; }
+.cap { flex: 1; min-height: 1.5em; }
+.cap.bad { color: var(--verm); background: none; } .cap.ok { color: var(--verde); background: none; }
+.pontos { display: flex; gap: 4px; }
+.pontos i { width: 6px; height: 6px; border-radius: 50%; background: var(--linha); }
+.pontos i.at { background: var(--roxo); }
+.ctl { display: flex; gap: 4px; }
+.ligacao { color: var(--fraco); text-align: center; margin: -4px 0 18px; }
+footer { color: var(--fraco); text-align: center; margin-top: 30px; }
+@media (max-width: 720px) { .topo { grid-template-columns: 1fr; } }
