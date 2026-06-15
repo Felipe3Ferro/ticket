@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 4 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 4, titulo: 'As soluções do cache', md: '04-solucoes-do-cache.md',
+  anterior: '../03-problemas-do-cache/visual.html', proximo: '../05-problema-da-chamada-direta/visual.html',
+  cartoes: [
+    {
+      num: '04 · solução da corrida', titulo: 'Chave com versão',
+      def: 'invalidar é somar 1; a gravação atrasada cai numa chave que ninguém lê',
+      pm: [['+', 'não depende da ordem'], ['−', 'um GET a mais por leitura (a versão)']],
+      codigo: '<b>VersaoCache</b> · <code>key = "@versaoCache.chaveDoEvento(#id)"</code>',
+      ligacao: '↓ e o commit?',
+      grade: 'auto 60px auto 60px auto',
+      nos: [
+        { n: 'A', t: 'Leitor A', c: 1, r: 1 },
+        { n: 'ver', t: 'contador de X', s: '0', c: 3, r: 1 },
+        { n: 'redis', t: 'Redis', c: 3, r: 2 },
+        { n: 'B', t: 'Remoção B', c: 5, r: 2 },
+        { n: 'C', t: 'Próximo leitor', c: 1, r: 3 },
+        { n: 'db', t: 'PostgreSQL', c: 3, r: 3 },
+      ],
+      cenas: {
+        'a mesma ordem do cap. 3': [
+          { d: [['A', 'ver'], ['ver', 'A', 'ok']], on: ['A'], t: { ver: '0', A: 'minha chave: X:v0' },
+            c: 'A pergunta a versão: 0, então a chave é X:v0' },
+          { d: [['A', 'db'], ['db', 'A', 'ok']], on: ['A'], t: { ver: '0', A: 'tem X (pausa)', db: 'X existe' },
+            c: 'A lê X no banco e pausa' },
+          { d: [['B', 'db', 'ok']], on: ['A'], ok: ['db'], t: { ver: '0', A: 'tem X (pausa)', db: 'DELETE + COMMIT' }, c: 'B remove X' },
+          { d: [['B', 'ver', 'ok']], on: ['A'], ok: ['ver'], t: { ver: '0 → 1', A: 'tem X (pausa)', db: 'X removido' },
+            c: 'B soma 1: quem chegar agora procura X:v1' },
+          { d: [['A', 'redis', 'red']], ok: ['ver'], t: { ver: '1', redis: 'X:v0 = velho', A: 'gravou em X:v0', db: 'X removido' },
+            c: 'A grava o dado velho… em X:v0' },
+          { d: [['C', 'ver'], ['ver', 'C', 'ok']], on: ['C'], ok: ['ver'], t: { ver: '1', redis: 'X:v0 = velho', C: 'minha chave: X:v1', db: 'X removido' },
+            c: 'O próximo leitor pergunta a versão: 1' },
+          { d: [['C', 'redis', 'red']], on: ['C'], ok: ['ver'], t: { ver: '1', redis: 'X:v1: miss', C: 'minha chave: X:v1', db: 'X removido' },
+            c: 'Procura X:v1 no Redis: não existe (miss)' },
+          { d: [['C', 'db'], ['db', 'C', 'ok']], ok: ['C', 'db'], t: { ver: '1', redis: 'X:v1: miss', C: 'não encontrado ✔', db: 'SELECT: nada' },
+            c: 'Vai ao banco: "não encontrado". A resposta certa' },
+          { ok: ['C', 'db'], t: { ver: '1', redis: 'X:v0 sem leitor, expira', C: 'não encontrado ✔', db: 'X removido' },
+            c: 'O dado velho em X:v0 ninguém mais pede: o TTL apaga', v: 'ok' },
+        ],
+        'leitura normal': [
+          { d: [['A', 'ver'], ['ver', 'A', 'ok']], on: ['A'], t: { ver: '0', A: 'minha chave: X:v0' },
+            c: 'A pergunta a versão: 0, então a chave é X:v0' },
+          { d: [['A', 'redis', 'red']], on: ['A'], ok: ['ver'], t: { ver: '0', redis: 'X:v0: miss', A: 'minha chave: X:v0' },
+            c: 'Procura X:v0 no Redis: miss' },
+          { d: [['A', 'db'], ['db', 'A', 'ok']], ok: ['db'], on: ['A'], t: { ver: '0', redis: 'X:v0: miss', db: 'X existe', A: 'X ✔' },
+            c: 'Vai ao banco e lê X' },
+          { d: [['A', 'redis', 'ok']], ok: ['db', 'redis'], t: { ver: '0', redis: 'X:v0 = X ✔', db: 'X existe', A: 'X ✔' },
+            c: 'Grava a cópia em X:v0' },
+          { d: [['C', 'ver'], ['ver', 'C', 'ok']], on: ['C'], ok: ['redis'], t: { ver: '0', redis: 'X:v0 = X ✔', C: 'minha chave: X:v0' },
+            c: 'O próximo leitor pergunta a versão: ainda 0' },
+          { d: [['C', 'redis', 'ok']], on: ['C'], ok: ['redis'], t: { ver: '0', redis: 'X:v0 = X ✔ (hit)', C: 'X ✔' },
+            c: 'Acha X:v0 no Redis: hit. O banco nem é tocado', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '04 · cache só depois do commit', titulo: 'Esperar o commit',
+      def: 'a versão só sobe no afterCommit; o SET espera a transação',
+      pm: [['+', 'rollback não deixa lixo no cache']],
+      codigo: '<b>afterCommit</b> no <b>VersaoCache</b> · <b>.transactionAware()</b> no <b>CacheConfig</b>',
+      ligacao: '↓ e se o Redis cair?',
+      grade: 'auto 60px auto 60px auto',
+      nos: [
+        { n: 'tx', t: 'EventoService', s: '@Transactional', c: 1, r: 1 },
+        { n: 'db', t: 'PostgreSQL', c: 3, r: 1 },
+        { n: 'ver', t: 'versão', s: '0', c: 5, r: 1 },
+        { n: 'redis', t: 'Redis', c: 5, r: 2 },
+      ],
+      cenas: {
+        'commit': [
+          { d: [['tx', 'db']], on: ['tx', 'db'], t: { db: 'pendente', ver: '0' }, c: 'A escrita fica pendente' },
+          { on: ['tx', 'db'], t: { db: 'pendente', ver: '0 (esperando)', redis: 'SET adiado' },
+            c: 'Nada no cache ainda: a versão e o SET esperam' },
+          { d: [['tx', 'db', 'ok']], ok: ['db'], t: { db: 'COMMIT ✔', ver: '0', redis: 'SET adiado' }, c: 'COMMIT' },
+          { d: [['db', 'ver', 'ok']], ok: ['db', 'ver'], t: { db: 'COMMIT ✔', ver: '0 → 1', redis: 'SET adiado' },
+            c: 'Só agora o afterCommit soma 1 na versão' },
+          { d: [['db', 'redis', 'ok']], ok: ['db', 'ver', 'redis'], t: { db: 'COMMIT ✔', ver: '1', redis: 'SET feito' },
+            c: 'E o SET adiado acontece: o cache só recebe o que o banco confirmou', v: 'ok' },
+        ],
+        'rollback': [
+          { d: [['tx', 'db']], on: ['tx', 'db'], t: { db: 'pendente', ver: '0' }, c: 'A escrita fica pendente' },
+          { on: ['tx', 'db'], t: { db: 'pendente', ver: '0 (esperando)', redis: 'SET adiado' }, c: 'O cache espera o resultado' },
+          { d: [['tx', 'db', 'bad']], bad: ['db'], t: { db: 'ROLLBACK', ver: '0', redis: 'SET adiado' }, c: 'Algo falha: rollback' },
+          { bad: ['db'], ok: ['ver', 'redis'], t: { db: 'ROLLBACK', ver: 'continua 0', redis: 'SET descartado' },
+            c: 'A versão não muda e o SET é descartado: cache limpo', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '04 · Redis fora do ar', titulo: 'Graceful degradation',
+      def: 'sem o atalho, a leitura fica mais lenta, não quebrada',
+      pm: [['+', 'erro do Redis vira só log'], ['+', 'timeout de 500 ms (o padrão é 60 s)'], ['−', 'sob carga, tudo vai ao banco']],
+      codigo: 'tratador de erro do cache · <code>500ms</code> no <b>application.yml</b>',
+      ligacao: '↓ o que vem do Redis é entrada não confiável',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 'req', t: 'GET /eventos/X', c: 1, r: 1 },
+        { n: 'app', t: 'EventoService', c: 3, r: 1 },
+        { n: 'redis', t: 'Redis', c: 5, r: 1 },
+        { n: 'db', t: 'PostgreSQL', c: 3, r: 2 },
+      ],
+      cenas: {
+        'Redis fora': [
+          { d: [['req', 'app']], on: ['app'], bad: ['redis'], t: { redis: 'fora do ar' }, c: 'Chega a leitura com o Redis fora' },
+          { d: [['app', 'redis', 'bad']], on: ['app'], bad: ['redis'], t: { redis: 'timeout 500 ms', app: 'só registra no log' },
+            c: 'O GET falha em até 500 ms e vira uma linha de log' },
+          { d: [['app', 'db'], ['db', 'app', 'ok']], ok: ['db'], bad: ['redis'], t: { redis: 'fora do ar', app: 'segue', db: 'SELECT' },
+            c: 'Vai direto ao banco, a fonte da verdade' },
+          { d: [['app', 'req', 'ok']], ok: ['db', 'req'], bad: ['redis'], t: { redis: 'fora do ar', req: '200 ✔ (mais lento)', db: 'SELECT' },
+            c: 'Responde 200: mais lento, não quebrado', v: 'ok' },
+        ],
+        'Redis no ar': [
+          { d: [['req', 'app']], on: ['app'], t: { redis: 'no ar' }, c: 'Chega a leitura com o Redis no ar' },
+          { d: [['app', 'redis', 'ok']], on: ['app'], ok: ['redis'], t: { redis: 'hit: cópia de X', app: 'segue' },
+            c: 'GET responde em milissegundos: hit' },
+          { d: [['app', 'req', 'ok']], ok: ['redis', 'req'], t: { redis: 'hit: cópia de X', req: '200 ✔ (rápido)' },
+            c: 'Responde 200 sem tocar no banco', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '04 · desserialização insegura', titulo: 'Allowlist de tipos',
+      def: 'o JSON do Redis diz qual classe criar; um validador decide se pode',
+      pm: [['+', 'allowIfSubType: pergunta sobre a classe real'], ['−', 'liberar tudo executa o que o JSON pedir']],
+      codigo: '<b>CacheConfig.redisSerializer()</b> · <b>ValidadorDeTiposTest</b>',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 'redis', t: 'Redis', s: '@class', c: 1, r: 1 },
+        { n: 'val', t: 'Validador', s: 'allowIfSubType', c: 3, r: 1 },
+        { n: 'obj', t: 'Objeto Java', c: 5, r: 1 },
+      ],
+      cenas: {
+        'DTO legítimo': [
+          { d: [['redis', 'val']], on: ['val'], t: { redis: '…EventoResponseDTO' }, c: 'O valor guardado pede a classe do DTO' },
+          { d: [['val', 'obj', 'ok']], ok: ['val', 'obj'], t: { redis: '…EventoResponseDTO', val: 'br.ferro.ticket ✔', obj: 'DTO igual ao gravado' },
+            c: 'Pacote permitido: o DTO é criado', v: 'ok' },
+        ],
+        'JSON adulterado': [
+          { d: [['redis', 'val']], on: ['val'], bad: ['redis'], t: { redis: 'laboratorio.GadgetPerigoso' },
+            c: 'Alguém alterou o valor no Redis' },
+          { d: [['val', 'obj', 'bad']], ok: ['val'], bad: ['redis'], t: { redis: '…GadgetPerigoso', val: 'recusado ✔', obj: 'EXECUTOU=false' },
+            c: 'Exceção antes de criar: a classe nunca roda', v: 'ok' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>

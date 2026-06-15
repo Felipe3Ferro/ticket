@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 3 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 3, titulo: 'Os problemas do cache', md: '03-problemas-do-cache.md',
+  anterior: '../02-cache-leitura-sob-carga/visual.html', proximo: '../04-solucoes-do-cache/visual.html',
+  cartoes: [
+    {
+      num: '03 · leitura × remoção', titulo: 'Race condition no cache',
+      def: 'o leitor leu antes da remoção e gravou depois dela',
+      pm: [['−', 'cada passo está certo; o erro é a ordem'], ['−', 'o evento removido volta por 10 min']],
+      codigo: 'reproduzido em <b>CacheComErroConcorrenciaTest</b> com <b>CountDownLatch</b>',
+      ligacao: '↓ outro jeito de o cache mentir',
+      grade: 'auto 70px auto 70px auto',
+      nos: [
+        { n: 'A', t: 'Leitor A', c: 1, r: 1 },
+        { n: 'redis', t: 'Redis', s: 'evento::X', c: 3, r: 1 },
+        { n: 'B', t: 'Remoção B', c: 5, r: 1 },
+        { n: 'db', t: 'PostgreSQL', s: 'evento X', c: 3, r: 2 },
+      ],
+      cenas: {
+        'a ordem que quebra': [
+          { d: [['A', 'redis', 'red']], on: ['A'], t: { redis: 'GET: miss' }, c: 'A procura o evento X no Redis: miss' },
+          { d: [['A', 'db'], ['db', 'A', 'ok']], on: ['A'], t: { redis: 'vazio', db: 'X existe', A: 'tem X (pausa)' },
+            c: 'A lê X no banco… e pausa antes de gravar no cache' },
+          { d: [['B', 'db', 'ok']], on: ['A'], ok: ['db'], t: { db: 'DELETE X + COMMIT', A: 'tem X (pausa)' }, c: 'B remove X do banco' },
+          { d: [['B', 'redis', 'ok']], on: ['A'], t: { db: 'X removido', redis: 'DEL (vazio)', A: 'tem X (pausa)' },
+            c: 'B invalida o cache: apaga a cópia' },
+          { d: [['A', 'redis', 'red']], bad: ['redis'], t: { db: 'X removido', redis: 'SET X velho ✘', A: 'gravou' },
+            c: 'A acorda e grava a cópia velha: ressuscitou X' },
+          { bad: ['redis', 'db'], t: { db: 'existeNoBanco=false', redis: 'existeNoCache=true' },
+            c: 'O evento não existe e o cache o devolve por 10 min', v: 'bad' },
+        ],
+        'a ordem segura': [
+          { d: [['A', 'redis', 'red']], on: ['A'], t: { redis: 'GET: miss' }, c: 'A procura o evento X no Redis: miss' },
+          { d: [['A', 'db'], ['db', 'A', 'ok']], on: ['A'], t: { redis: 'vazio', db: 'X existe', A: 'tem X' },
+            c: 'A lê X no banco' },
+          { d: [['A', 'redis', 'ok']], on: ['redis'], t: { redis: 'SET X ✔', db: 'X existe', A: 'tem X' },
+            c: 'A grava a cópia no Redis, antes de qualquer remoção' },
+          { d: [['B', 'db', 'ok']], ok: ['redis'], t: { redis: 'SET X ✔', db: 'DELETE X + COMMIT', A: 'tem X' },
+            c: 'Depois, B remove X do banco' },
+          { d: [['B', 'redis', 'ok']], ok: ['db'], t: { redis: 'DEL X ✔', db: 'X removido', A: 'tem X' },
+            c: 'B invalida o cache: apaga a cópia' },
+          { ok: ['db', 'redis'], t: { redis: 'vazio', db: 'X removido', A: 'tem X' },
+            c: 'A próxima leitura faz miss e o banco não acha X: nenhuma cópia velha sobrevive', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '03 · fora da transação', titulo: 'Cache antes do commit',
+      def: 'o cache vale na hora; o banco só no commit',
+      pm: [['−', 'apagar cedo: o removido volta'], ['−', 'gravar cedo: fica o que nunca existiu']],
+      codigo: 'um <b>@Transactional</b> de fora segura o commit até o fim do método',
+      ligacao: '↓ e se o Redis cair?',
+      grade: 'auto 90px auto',
+      nos: [
+        { n: 'tx', t: 'Método de fora', s: '@Transactional', c: 1, r: 1 },
+        { n: 'db', t: 'PostgreSQL', c: 3, r: 1 },
+        { n: 'out', t: 'Outra pessoa', c: 1, r: 2 },
+        { n: 'redis', t: 'Redis', c: 3, r: 2 },
+      ],
+      cenas: {
+        'apagar cedo demais': [
+          { d: [['tx', 'db']], on: ['tx', 'db'], t: { db: 'DELETE pendente' }, c: 'removerEvento: DELETE ainda sem commit' },
+          { d: [['tx', 'redis', 'ok']], on: ['tx', 'db'], t: { db: 'DELETE pendente', redis: 'DEL (vazio)' }, c: '…mas o cache já foi apagado' },
+          { d: [['out', 'redis', 'red']], on: ['db', 'out'], t: { db: 'DELETE pendente', redis: 'miss', out: 'busca X' },
+            c: 'Outra pessoa busca X no cache: miss' },
+          { d: [['out', 'db'], ['db', 'out', 'ok']], on: ['db'], t: { db: 'X ainda está (sem commit)', redis: 'miss', out: 'leu X' },
+            c: 'Vai ao banco: o DELETE não teve commit, então X ainda está lá' },
+          { d: [['out', 'redis', 'red']], bad: ['redis'], t: { db: 'X ainda está', redis: 'SET X', out: 'leu X' },
+            c: 'Ela grava X de volta no cache' },
+          { d: [['tx', 'db', 'ok']], bad: ['redis'], ok: ['db'], t: { db: 'COMMIT: X removido', redis: 'X continua' },
+            c: 'COMMIT: X sai do banco e fica no cache', v: 'bad' },
+        ],
+        'gravar cedo demais': [
+          { d: [['tx', 'db']], on: ['tx', 'db'], t: { db: 'INSERT X pendente' }, c: 'Um evento novo é salvo, sem commit' },
+          { d: [['tx', 'redis', 'red']], on: ['db'], bad: ['redis'], t: { db: 'INSERT X pendente', redis: 'SET X' },
+            c: 'buscarEventoPorId já grava X no cache' },
+          { d: [['tx', 'db', 'bad']], bad: ['redis', 'db'], t: { db: 'ROLLBACK', redis: 'SET X' }, c: 'Algo dá errado: rollback' },
+          { bad: ['redis', 'db'], t: { db: 'X nunca existiu', redis: 'X continua' },
+            c: 'O cache mostra um evento que nunca existiu', v: 'bad' },
+        ],
+      },
+    },
+    {
+      num: '03 · ponto único de falha', titulo: 'Redis fora do ar',
+      def: 'o banco removeu, mas o cache não apagou',
+      pm: [['−', 'a API responde 500 com o evento já removido'], ['−', 'a cópia velha pode ficar até o TTL']],
+      codigo: 'solução no cap. 4: <b>graceful degradation</b>',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 'req', t: 'DELETE /eventos/X', c: 1, r: 1 },
+        { n: 'app', t: 'EventoService', c: 3, r: 1 },
+        { n: 'db', t: 'PostgreSQL', c: 5, r: 1 },
+        { n: 'redis', t: 'Redis', c: 5, r: 2 },
+      ],
+      cenas: {
+        'o Redis cai': [
+          { d: [['req', 'app'], ['app', 'db', 'ok']], ok: ['db'], t: { db: 'X removido' }, c: 'O banco remove X' },
+          { d: [['app', 'redis', 'bad']], ok: ['db'], bad: ['redis'], t: { db: 'X removido', redis: 'fora do ar ✘' },
+            c: 'Ao apagar a cópia, o Redis está fora' },
+          { d: [['app', 'req', 'red']], ok: ['db'], bad: ['redis', 'req'], t: { db: 'X removido', redis: 'cópia velha', req: '500' },
+            c: 'A API devolve 500, embora a remoção tenha acontecido', v: 'bad' },
+        ],
+        'Redis no ar': [
+          { d: [['req', 'app'], ['app', 'db', 'ok']], ok: ['db'], t: { db: 'X removido' }, c: 'O banco remove X' },
+          { d: [['app', 'redis', 'ok']], ok: ['db', 'redis'], t: { db: 'X removido', redis: 'DEL X ✔' },
+            c: 'O Redis está no ar: a cópia é apagada' },
+          { d: [['app', 'req', 'ok']], ok: ['db', 'redis', 'req'], t: { db: 'X removido', redis: 'vazio', req: '204 ✔' },
+            c: 'Responde 204: banco e cache de acordo', v: 'ok' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>

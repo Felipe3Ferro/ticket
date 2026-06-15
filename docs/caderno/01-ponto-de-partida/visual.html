@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 1 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 1, titulo: 'Por que esta plataforma existe', md: '01-ponto-de-partida.md',
+  proximo: '../02-cache-leitura-sob-carga/visual.html',
+  cartoes: [
+    {
+      num: '01 · problema 1', titulo: 'Gargalo no banco',
+      def: 'mil pessoas, mil consultas idênticas ao mesmo banco',
+      pm: [['−', 'a aplicação multiplica fácil; o banco, não'], ['→', 'solução: cache (cap. 2)']],
+      codigo: 'o banco aceita um número limitado de conexões ao mesmo tempo',
+      ligacao: '↓ o outro problema',
+      grade: 'auto 80px auto 80px auto',
+      nos: [
+        { n: 'u1', t: 'Usuário 1', c: 1, r: 1 },
+        { n: 'u2', t: 'Usuário 2', c: 1, r: 2 },
+        { n: 'u3', t: 'Usuário 1000', c: 1, r: 3 },
+        { n: 'app', t: 'Aplicação', s: 'Spring Boot', c: 3, r: '1/4' },
+        { n: 'db', t: 'PostgreSQL', c: 5, r: 1 },
+        { n: 'redis', t: 'Redis', s: 'cópia na RAM', c: 5, r: 3 },
+      ],
+      cenas: {
+        'sem cache': [
+          { d: [['u1', 'app'], ['app', 'db']], on: ['db'], t: { db: 'consulta 1' }, c: 'Usuário 1 pede o evento: uma consulta ao banco' },
+          { d: [['u2', 'app'], ['app', 'db']], on: ['db'], t: { db: 'consulta 2' }, c: 'Usuário 2 pede o mesmo: outra consulta igual' },
+          { d: [['u3', 'app'], ['app', 'db', 'red']], bad: ['db'], t: { db: '1000 consultas: fila' },
+            c: 'Mil pedidos idênticos: o banco vira o gargalo', v: 'bad' },
+        ],
+        'com cache': [
+          { d: [['u1', 'app'], ['app', 'redis', 'red']], on: ['app'], bad: ['redis'], t: { redis: 'miss' },
+            c: 'Usuário 1 pede o evento: ainda não há cópia no Redis (miss)' },
+          { d: [['app', 'db'], ['db', 'app', 'ok']], ok: ['db'], t: { redis: 'miss', db: 'consulta 1' },
+            c: 'Vai ao banco: uma consulta' },
+          { d: [['app', 'redis', 'ok']], ok: ['redis', 'db'], t: { redis: 'guardou a cópia', db: 'consulta 1' },
+            c: 'Guarda a resposta no Redis' },
+          { d: [['app', 'u1', 'ok']], ok: ['redis', 'u1'], t: { redis: 'guardou a cópia', db: 'consulta 1', u1: '200 ✔' },
+            c: 'Responde ao usuário 1' },
+          { d: [['u2', 'app'], ['app', 'redis'], ['redis', 'app', 'ok']], ok: ['redis'], t: { redis: 'hit', db: 'sossegado' },
+            c: 'As próximas leem do Redis (hit): o banco nem é tocado' },
+          { d: [['u3', 'app'], ['app', 'redis'], ['redis', 'app', 'ok']], ok: ['redis', 'db'], t: { redis: '999 hits', db: '1 consulta só' },
+            c: 'Mil pedidos, uma consulta', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '01 · problema 2', titulo: 'Acoplamento temporal',
+      def: 'eu só funciono se você estiver no ar agora',
+      pm: [['−', 'pedidos fora do ar derruba o catálogo'], ['−', 'pedidos lento prende o catálogo'], ['→', 'solução: mensageria (cap. 6)']],
+      codigo: 'em inglês: <b>temporal coupling</b>',
+      ligacao: '↓ como a plataforma ficou',
+      grade: 'auto 80px auto 80px auto',
+      nos: [
+        { n: 'user', t: 'Usuário', c: 1, r: '1/3' },
+        { n: 'cat', t: 'Catálogo', c: 3, r: '1/3' },
+        { n: 'kafka', t: 'Kafka', s: 'caixa de correio', c: 5, r: 1 },
+        { n: 'ped', t: 'Pedidos', c: 5, r: 2 },
+      ],
+      cenas: {
+        'chamada direta': [
+          { d: [['user', 'cat']], on: ['cat'], t: { kafka: 'não usado' }, c: 'O usuário cria um evento' },
+          { d: [['cat', 'ped', 'bad']], on: ['cat'], bad: ['ped'], t: { ped: 'fora do ar ✘', kafka: 'não usado' },
+            c: 'O catálogo chama o pedidos e espera… sem resposta' },
+          { d: [['cat', 'user', 'red']], bad: ['cat', 'user', 'ped'], t: { cat: 'falhou', user: 'erro', ped: 'fora do ar', kafka: 'não usado' },
+            c: 'Um problema do pedidos derrubou uma função do catálogo', v: 'bad' },
+        ],
+        'mensageria': [
+          { d: [['user', 'cat']], on: ['cat'], bad: ['ped'], t: { ped: 'fora do ar' }, c: 'O usuário cria um evento (o pedidos está fora)' },
+          { d: [['cat', 'kafka']], ok: ['kafka'], on: ['cat'], bad: ['ped'], t: { kafka: 'recado guardado', ped: 'fora do ar' },
+            c: 'O catálogo deixa um recado no Kafka e não espera ninguém' },
+          { d: [['cat', 'user', 'ok']], ok: ['kafka', 'user'], bad: ['ped'], t: { user: '201 ✔', kafka: 'recado guardado', ped: 'fora do ar' },
+            c: '201: o usuário foi atendido' },
+          { d: [['kafka', 'ped', 'ok']], ok: ['kafka', 'user', 'ped'], t: { user: '201 ✔', kafka: 'entregue', ped: 'voltou e leu ✔' },
+            c: 'Quando o pedidos volta, lê o recado no ritmo dele', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '01 · o mapa', titulo: 'Database per service',
+      def: 'cada serviço tem o seu banco; a conversa é só pelo Kafka',
+      pm: [['+', 'a falha de um não derruba o outro'], ['−', 'o pedidos não pode dar SELECT no evento']],
+      codigo: 'contrato copiado nos dois lados: <b>KafkaTopics</b> · <b>MensagemHeaders</b>',
+      grade: 'auto 80px auto',
+      nos: [
+        { n: 'cat', t: 'ticket-catalog', s: ':8081', c: 1, r: 1 },
+        { a: 'a1', de: 'cat', para: 'tdb', c: 2, r: 1 },
+        { n: 'tdb', t: 'ticketdb', s: 'evento · outbox_eventos', c: 3, r: 1 },
+        { n: 'kafka', t: 'Kafka', s: ':9092', c: 1, r: 2 },
+        { n: 'ord', t: 'ticket-orders', s: ':8082', c: 1, r: 3 },
+        { a: 'a2', de: 'ord', para: 'odb', c: 2, r: 3 },
+        { n: 'odb', t: 'ordersdb', s: 'mensagens_processadas', c: 3, r: 3 },
+      ],
+      cenas: {
+        'como conversam': [
+          { d: [['cat', 'tdb']], ok: ['tdb'], t: { tdb: 'INSERT evento' }, c: 'O catálogo grava no banco dele' },
+          { d: [['ord', 'tdb', 'bad']], ok: ['tdb'], bad: ['ord'], t: { ord: 'SELECT evento ✘', tdb: 'INSERT evento' },
+            c: 'O pedidos não lê o banco do outro. No ordersdb, a tabela evento nem existe' },
+          { d: [['cat', 'kafka']], ok: ['kafka', 'tdb'], t: { tdb: 'INSERT evento', kafka: 'evento criado' },
+            c: 'Alguém precisa contar: o catálogo publica "evento criado" no Kafka' },
+          { d: [['kafka', 'ord']], ok: ['kafka', 'ord'], t: { kafka: 'evento criado', ord: 'ficou sabendo ✔' },
+            c: 'O pedidos lê a mensagem no ritmo dele' },
+          { d: [['ord', 'odb', 'ok']], ok: ['kafka', 'ord', 'odb'], t: { ord: 'ficou sabendo ✔', odb: 'grava no dele' },
+            c: 'Cada um grava só no seu banco', v: 'ok' },
+        ],
+        'ticket-orders fora do ar': [
+          { on: ['cat'], bad: ['ord'], t: { ord: 'fora do ar' }, c: 'O catálogo cria um evento, e o pedidos está fora do ar' },
+          { d: [['cat', 'tdb']], ok: ['tdb'], on: ['cat'], bad: ['ord'], t: { tdb: 'INSERT evento', ord: 'fora do ar' },
+            c: 'O catálogo grava no banco dele: não depende do pedidos' },
+          { d: [['cat', 'kafka']], ok: ['kafka', 'tdb'], bad: ['ord'], t: { tdb: 'INSERT evento', kafka: 'evento criado', ord: 'fora do ar' },
+            c: 'Publica "evento criado" no Kafka, que guarda a mensagem' },
+          { on: ['ord'], ok: ['kafka', 'tdb'], t: { tdb: 'INSERT evento', kafka: 'evento criado', ord: 'voltou' },
+            c: 'O pedidos volta' },
+          { d: [['kafka', 'ord', 'ok'], ['ord', 'odb', 'ok']], ok: ['kafka', 'ord', 'odb'], t: { kafka: 'evento criado', ord: 'leu ✔', odb: 'grava no dele' },
+            c: 'Lê a mensagem que ficou guardada: nada foi perdido', v: 'ok' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>

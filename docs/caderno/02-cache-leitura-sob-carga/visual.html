@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 2 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 2, titulo: 'Cache: leitura sob carga', md: '02-cache-leitura-sob-carga.md',
+  anterior: '../01-ponto-de-partida/visual.html', proximo: '../03-problemas-do-cache/visual.html',
+  cartoes: [
+    {
+      num: '02 · como funciona', titulo: 'Cache-aside',
+      def: 'olha o cache primeiro; só desce ao banco no miss',
+      pm: [['+', 'leitura de 66 ms para 5 ms'], ['−', 'a cópia pode ficar velha']],
+      codigo: '<b>@Cacheable</b> no <b>EventoService</b> · Redis com TTL',
+      ligacao: '↓ e quando o dado muda?',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 'req', t: 'GET /eventos', c: 1, r: 1 },
+        { a: 'a1', de: 'req', para: 'app', c: 2, r: 1 },
+        { n: 'app', t: 'EventoService', s: '@Cacheable', c: 3, r: 1 },
+        { a: 'a2', de: 'app', para: 'redis', c: 4, r: 1 },
+        { n: 'redis', t: 'Redis', s: 'eventos::v57', c: 5, r: 1 },
+        { n: 'db', t: 'PostgreSQL', c: 3, r: 2 },
+      ],
+      cenas: {
+        '1ª chamada: miss': [
+          { d: [['req', 'app']], on: ['app'], c: 'Chega a requisição' },
+          { d: [['app', 'redis', 'red']], on: ['app'], bad: ['redis'], t: { redis: 'GET: miss' }, c: 'A chave não está no Redis (miss)' },
+          { d: [['app', 'db'], ['db', 'app', 'ok']], ok: ['db'], on: ['app'], t: { redis: 'miss', db: 'SELECT' }, c: 'Vai ao banco' },
+          { d: [['app', 'redis', 'ok']], ok: ['redis', 'db'], t: { redis: 'SET · TTL 5 min', db: 'SELECT' },
+            c: 'Guarda a cópia com prazo (TTL)' },
+          { d: [['app', 'req', 'ok']], ok: ['redis', 'req'], t: { redis: 'SET · TTL 5 min', req: '200 em 66 ms' },
+            c: 'Responde em 66 ms', v: 'ok' },
+        ],
+        '2ª chamada: hit': [
+          { d: [['req', 'app']], on: ['app'], c: 'Chega a mesma requisição' },
+          { d: [['app', 'redis'], ['redis', 'app', 'ok']], ok: ['redis'], t: { redis: 'GET: hit ✔', db: 'nem foi tocado' },
+            c: 'A cópia existe (hit)' },
+          { d: [['app', 'req', 'ok']], ok: ['redis', 'req'], t: { redis: 'hit', req: '200 em 5 ms', db: 'nem foi tocado' },
+            c: 'Responde em 5 ms, sem ir ao banco', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '02 · o dado fica velho', titulo: 'Invalidação e TTL',
+      def: 'quando o dado muda, a cópia precisa sair de uso',
+      pm: [['+', 'trocar a versão: a cópia antiga fica sem leitor'], ['+', 'o TTL limita o estrago se alguém esquecer']],
+      codigo: '<b>VersaoCache</b> · TTL: lista 5 min, evento 10 min',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 'esc', t: 'Remover evento', c: 1, r: 1 },
+        { a: 'a1', de: 'esc', para: 'db', c: 2, r: 1 },
+        { n: 'db', t: 'PostgreSQL', c: 3, r: 1 },
+        { a: 'a2', de: 'db', para: 'ver', c: 4, r: 1 },
+        { n: 'ver', t: 'versao::eventos', s: '57', c: 5, r: 1 },
+        { n: 'leit', t: 'Próxima leitura', c: 1, r: 2 },
+        { n: 'redis', t: 'Redis', c: 5, r: 2 },
+      ],
+      cenas: {
+        'com invalidação': [
+          { d: [['leit', 'ver'], ['ver', 'leit', 'ok']], on: ['leit'], ok: ['ver'],
+            t: { ver: '57', leit: 'chave: eventos::v57', redis: 'eventos::v57' },
+            c: 'Antes da mudança: a leitura pergunta a versão (GET versao::eventos) → 57' },
+          { d: [['leit', 'redis'], ['redis', 'leit', 'ok']], ok: ['redis', 'leit'],
+            t: { ver: '57', leit: 'lista com o evento X', redis: 'eventos::v57 (hit)' },
+            c: 'Acha eventos::v57 no Redis (hit): a lista ainda tem o evento X' },
+          { d: [['esc', 'db']], on: ['db'], t: { ver: '57', db: 'DELETE X (pendente)', redis: 'eventos::v57' },
+            c: 'Alguém remove o evento X: o DELETE fica pendente' },
+          { ok: ['db'], t: { ver: '57', db: 'COMMIT ✔', redis: 'eventos::v57' },
+            c: 'COMMIT: o banco confirma, X não existe mais' },
+          { d: [['db', 'ver', 'ok']], ok: ['db', 'ver'], t: { ver: '57 → 58', db: 'X removido', redis: 'eventos::v57' },
+            c: 'Só depois do commit (afterCommit): INCR versao::eventos → 58' },
+          { d: [['leit', 'ver'], ['ver', 'leit', 'ok']], on: ['leit'], ok: ['ver'],
+            t: { ver: '58', leit: 'chave: eventos::v58', db: 'X removido', redis: 'eventos::v57' },
+            c: 'A próxima leitura pergunta a versão: agora é 58' },
+          { d: [['leit', 'redis', 'red']], on: ['leit'], bad: ['redis'],
+            t: { ver: '58', leit: 'chave: eventos::v58', db: 'X removido', redis: 'eventos::v58: miss' },
+            c: 'Procura eventos::v58: não existe (miss)' },
+          { d: [['leit', 'db'], ['db', 'leit', 'ok']], ok: ['db', 'leit'],
+            t: { ver: '58', leit: 'lista sem X', db: 'SELECT', redis: 'eventos::v58: miss' },
+            c: 'Vai ao banco (SELECT): a lista já sem o X' },
+          { d: [['leit', 'redis', 'ok']], ok: ['redis', 'leit'],
+            t: { ver: '58', leit: 'lista sem X', db: 'X removido', redis: 'SET eventos::v58 · TTL 5 min' },
+            c: 'Guarda a cópia nova na chave nova' },
+          { ok: ['redis', 'leit', 'ver'], t: { ver: '58', leit: 'lista certa ✔', db: 'X removido', redis: 'v58 nova · v57 sem leitor' },
+            c: 'A cópia velha (v57) ficou sem leitor e expira sozinha pelo TTL', v: 'ok' },
+        ],
+        'invalidação esquecida': [
+          { d: [['leit', 'ver'], ['ver', 'leit', 'ok']], on: ['leit'], ok: ['ver'],
+            t: { ver: '57', leit: 'chave: eventos::v57', redis: 'eventos::v57' },
+            c: 'Antes da mudança: a leitura pergunta a versão → 57' },
+          { d: [['leit', 'redis'], ['redis', 'leit', 'ok']], ok: ['redis', 'leit'],
+            t: { ver: '57', leit: 'lista com o evento X', redis: 'eventos::v57 (hit)' },
+            c: 'Acha eventos::v57 no Redis (hit): a lista tem o evento X' },
+          { d: [['esc', 'db']], on: ['db'], t: { ver: '57', db: 'DELETE X (pendente)', redis: 'eventos::v57' },
+            c: 'Alguém remove o evento X' },
+          { ok: ['db'], bad: ['ver'], t: { ver: '57 (ninguém somou 1)', db: 'COMMIT ✔', redis: 'eventos::v57' },
+            c: 'COMMIT… mas o código esqueceu de invalidar: a versão continua 57' },
+          { d: [['leit', 'ver'], ['ver', 'leit', 'red']], on: ['leit'], bad: ['ver'],
+            t: { ver: '57', leit: 'chave: eventos::v57', db: 'X removido', redis: 'eventos::v57' },
+            c: 'A próxima leitura pergunta a versão e recebe 57 de novo' },
+          { d: [['leit', 'redis'], ['redis', 'leit', 'red']], bad: ['leit', 'redis'],
+            t: { ver: '57', leit: 'lista VELHA (com X)', db: 'X removido', redis: 'eventos::v57 (hit)' },
+            c: 'Acha eventos::v57: a lista velha, com o evento que já foi removido' },
+          { on: ['redis'], bad: ['leit'], t: { ver: '57', leit: 'lista VELHA (com X)', db: 'X removido', redis: 'TTL de 5 min… expirou' },
+            c: 'Passam os 5 min do TTL: o Redis apaga a cópia sozinho' },
+          { d: [['leit', 'redis', 'red']], on: ['leit'], t: { ver: '57', leit: 'chave: eventos::v57', db: 'X removido', redis: 'eventos::v57: miss' },
+            c: 'A próxima leitura dá miss' },
+          { d: [['leit', 'db'], ['db', 'leit', 'ok']], ok: ['db', 'leit'],
+            t: { ver: '57', leit: 'lista sem X', db: 'SELECT', redis: 'eventos::v57: miss' },
+            c: 'Vai ao banco (SELECT): a lista já sem o X' },
+          { d: [['leit', 'redis', 'ok']], ok: ['redis', 'leit'],
+            t: { ver: '57', leit: 'lista certa ✔', db: 'X removido', redis: 'SET eventos::v57 · TTL 5 min' },
+            c: 'O dado errado durou no máximo 5 min: o TTL é o teto do prejuízo', v: 'ok' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>
