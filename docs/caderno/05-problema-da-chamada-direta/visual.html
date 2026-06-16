@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 5 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 5, titulo: 'A chamada direta entre serviços', md: '05-problema-da-chamada-direta.md',
+  anterior: '../04-solucoes-do-cache/visual.html', proximo: '../06-mensageria-e-kafka/visual.html',
+  cartoes: [
+    {
+      num: '05 · fora do ar ou lento', titulo: 'Acoplamento temporal',
+      def: 'numa chamada síncrona, a disponibilidade do outro vira a sua',
+      pm: [['−', 'pedidos fora: o evento não é criado'], ['−', 'pedidos lento: a conexão do banco fica presa']],
+      codigo: 'reproduzido em <b>ChamadaDiretaComErroTest</b> · pool do HikariCP: 10 conexões',
+      ligacao: '↓ e com mais interessados?',
+      grade: 'auto 60px auto 60px auto',
+      nos: [
+        { n: 'user', t: 'Usuário', c: 1, r: 1 },
+        { n: 'cat', t: 'Catálogo', c: 3, r: 1 },
+        { n: 'ped', t: 'Pedidos', c: 5, r: 1 },
+        { n: 'db', t: 'ticketdb', c: 3, r: 2 },
+      ],
+      cenas: {
+        'pedidos fora do ar': [
+          { d: [['user', 'cat']], on: ['cat'], bad: ['ped'], t: { ped: 'desligado' }, c: 'POST criar evento' },
+          { d: [['cat', 'db']], on: ['cat', 'db'], bad: ['ped'], t: { ped: 'desligado', db: 'BEGIN + INSERT X' },
+            c: 'INSERT do evento, ainda pendente' },
+          { d: [['cat', 'ped', 'bad']], on: ['db'], bad: ['ped'], t: { ped: 'connection refused', db: 'X pendente' },
+            c: 'Chama o pedidos: connection refused' },
+          { d: [['cat', 'db', 'bad']], bad: ['ped', 'db'], t: { ped: 'desligado', db: 'ROLLBACK' }, c: 'Rollback' },
+          { d: [['cat', 'user', 'red']], bad: ['ped', 'db', 'user'], t: { ped: 'desligado', db: 'existeNoBanco=false', user: 'erro' },
+            c: 'O banco estava bem, o INSERT funcionou, e o evento se perdeu', v: 'bad' },
+        ],
+        'pedidos lento': [
+          { d: [['user', 'cat']], on: ['cat'], t: { user: '0 ms' }, c: 'POST criar evento' },
+          { d: [['cat', 'db']], on: ['cat', 'db'], t: { db: 'BEGIN + INSERT X', user: 'esperando' }, c: 'INSERT do evento, transação aberta' },
+          { d: [['cat', 'ped']], on: ['ped'], bad: ['db'], t: { ped: 'pensando… 2000 ms', db: 'conexão presa', user: 'esperando' },
+            c: 'Espera 2 s com uma das 10 conexões do banco presa, sem fazer nada' },
+          { d: [['ped', 'cat', 'ok']], ok: ['ped'], bad: ['db'], t: { ped: '200 (depois de 2 s)', db: 'conexão presa', user: 'esperando' },
+            c: 'O pedidos finalmente responde 200' },
+          { d: [['cat', 'db', 'ok']], ok: ['ped', 'db'], t: { ped: '200', db: 'COMMIT (solta a conexão)', user: 'esperando' },
+            c: 'Só então o COMMIT, e a conexão volta ao pool' },
+          { d: [['cat', 'user', 'red']], ok: ['db'], bad: ['user'], t: { db: 'COMMIT', user: '2146 ms' },
+            c: 'O usuário esperou o tempo do pedidos', v: 'bad' },
+        ],
+      },
+    },
+    {
+      num: '05 · chega mais um interessado', titulo: 'Latência encadeada',
+      def: 'avisar um por um: o tempo soma, e basta um cair',
+      pm: [['−', '1 s + 2 s + 3 s = 6 s'], ['−', 'serviço novo obriga a mexer no catálogo']],
+      codigo: '<code>avisarPedidos(); avisarNotificacoes(); avisarRelatorios();</code>',
+      grade: 'auto 110px auto',
+      nos: [
+        { n: 'cat', t: 'Catálogo', c: 1, r: '1/4' },
+        { n: 'ped', t: 'Pedidos', c: 3, r: 1 },
+        { n: 'not', t: 'Notificações', c: 3, r: 2 },
+        { n: 'rel', t: 'Relatórios', c: 3, r: 3 },
+      ],
+      cenas: {
+        'o tempo soma': [
+          { d: [['cat', 'ped'], ['ped', 'cat', 'ok']], ok: ['ped'], t: { cat: '1 s', ped: '200 (1 s)' }, c: 'Avisa o pedidos: 1 s' },
+          { d: [['cat', 'not'], ['not', 'cat', 'ok']], ok: ['ped', 'not'], t: { cat: '3 s', ped: '200', not: '200 (2 s)' },
+            c: 'Só depois avisa notificações: +2 s' },
+          { d: [['cat', 'rel'], ['rel', 'cat', 'ok']], ok: ['ped', 'not', 'rel'], bad: ['cat'],
+            t: { cat: '6 s', ped: '200', not: '200', rel: '200 (3 s)' }, c: 'E relatórios: +3 s. O usuário esperou 6 s', v: 'bad' },
+        ],
+        'basta um cair': [
+          { d: [['cat', 'ped'], ['ped', 'cat', 'ok']], ok: ['ped'], bad: ['rel'], t: { rel: 'fora do ar', ped: 'avisado' }, c: 'Pedidos avisado' },
+          { d: [['cat', 'not'], ['not', 'cat', 'ok']], ok: ['ped', 'not'], bad: ['rel'], t: { rel: 'fora do ar', ped: 'avisado', not: 'avisado' },
+            c: 'Notificações avisado' },
+          { d: [['cat', 'rel', 'bad']], ok: ['ped', 'not'], bad: ['rel', 'cat'],
+            t: { rel: 'connection refused', ped: 'avisado', not: 'avisado', cat: 'ROLLBACK' }, c: 'Relatórios caiu: rollback do evento' },
+          { bad: ['ped', 'not', 'rel', 'cat'], t: { ped: 'sabe de X', not: 'sabe de X', rel: 'fora', cat: 'X não existe' },
+            c: 'X não existe, mas pedidos e notificações já foram avisados dele', v: 'bad' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>

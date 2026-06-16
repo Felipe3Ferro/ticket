@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 6 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 6, titulo: 'Mensageria com Kafka', md: '06-mensageria-e-kafka.md',
+  anterior: '../05-problema-da-chamada-direta/visual.html', proximo: '../07-dual-write-e-outbox/visual.html',
+  cartoes: [
+    {
+      num: '06 · o fato no tópico', titulo: 'Publish/subscribe',
+      def: 'o catálogo registra o fato e responde 201; quem tiver interesse lê',
+      pm: [['+', 'o catálogo não sabe quem lê'], ['+', 'serviço novo só se inscreve'], ['−', 'o leitor vê depois (consistência eventual)']],
+      codigo: 'tópico <b>tickethigh.catalog.evento.criado</b> · <b>EventoProducer</b> → <b>EventoCriadoConsumer</b>',
+      ligacao: '↓ a mensagem por dentro',
+      grade: 'auto 40px auto 40px auto',
+      nos: [
+        { n: 'cat', t: 'ticket-catalog', c: 1, r: '1/4' },
+        { a: 'a1', de: 'cat', para: 'top', s: 'evento', c: 2, r: 1 },
+        { n: 'top', t: 'tópico', s: 'evento.criado', c: 3, r: '1/4' },
+        { a: 'a3', de: 'top', para: 'ord', c: 4, r: 1 },
+        { a: 'a4', de: 'top', para: 'not', c: 4, r: 2 },
+        { n: 'ord', t: 'ticket-orders', c: 5, r: 1 },
+        { a: 'a5', de: 'top', para: 'rel', c: 4, r: 3 },
+        { n: 'not', t: 'notificações', s: 'futuro', x: 'tracejado', c: 5, r: 2 },
+        { n: 'rel', t: 'relatórios', s: 'futuro', x: 'tracejado', c: 5, r: 3 },
+      ],
+      cenas: {
+        'evento criado': [
+          { d: [['cat', 'top']], ok: ['top'], t: { cat: '201 ✔', top: '1 mensagem' }, c: 'O catálogo publica "evento criado" e responde 201' },
+          { d: [['top', 'ord', 'ok']], ok: ['top', 'ord'], t: { cat: '201 ✔', top: '1 mensagem', ord: 'leu ✔' }, c: 'O pedidos lê no ritmo dele' },
+          { d: [['top', 'not'], ['top', 'rel']], ok: ['top', 'ord'], on: ['not', 'rel'],
+            t: { top: 'guarda o histórico', ord: 'leu ✔', not: 'se inscreveu', rel: 'se inscreveu' },
+            c: 'Um serviço novo se inscreve e lê o histórico, sem mudar uma linha do catálogo', v: 'ok' },
+        ],
+        'evento removido': [
+          { d: [['cat', 'top']], ok: ['top'], t: { cat: 'DELETE 204', top: 'evento.removido: nasceu' },
+            c: 'O primeiro DELETE publica, e o tópico evento.removido nasce sozinho' },
+          { on: ['top'], t: { cat: 'DELETE 204', top: 'mensagem guardada', ord: 'não lê este', not: '—', rel: '—' },
+            c: 'Ninguém lê esse tópico. E tudo bem: é o desacoplamento no caso extremo', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '06 · header + payload', titulo: 'A mensagem e o offset',
+      def: 'o header mensagem-id identifica a entrega; o payload é o DTO em JSON',
+      pm: [['+', 'DTO, nunca a entidade JPA'], ['→', 'o id do header vem do cap. 7 e decide o cap. 8']],
+      codigo: 'consumer group <b>ticket-orders-group</b> · tópico interno <b>__consumer_offsets</b>',
+      ligacao: '↓ a armadilha',
+      grade: 'auto 40px auto 40px auto',
+      nos: [
+        { n: 'prod', t: 'EventoProducer', c: 1, r: '1/4' },
+        { a: 'a1', de: 'prod', para: 'part', s: 'mensagem', c: 2, r: 1 },
+        { a: 'a2', de: 'part', para: 'prod', s: 'ack', c: 2, r: 2 },
+        { n: 'part', t: 'partição 0', s: 'vazia', c: 3, r: 1 },
+        { a: 'a3', de: 'part', para: 'cons', s: 'lido', c: 4, r: 1 },
+        { n: 'cons', t: 'consumer', s: 'ticket-orders-group', c: 5, r: 2 },
+        { n: 'off', t: '__consumer_offsets', s: 'leu até: —', c: 3, r: 3 },
+        { a: 'a5', de: 'cons', para: 'off', s: 'commit', c: 4, r: 3 },
+      ],
+      cenas: {
+        'lendo': [
+          { d: [['prod', 'part'], ['part', 'prod', 'ok']], on: ['part'], t: { prod: 'mensagem-id + JSON', part: 'offset 0 gravado' },
+            c: 'Header mensagem-id + payload (EventoResponseDTO em JSON)' },
+          { d: [['part', 'cons']], on: ['cons'], t: { part: 'offset 0', cons: 'leu o offset 0' }, c: 'O consumer lê a posição 0' },
+          { d: [['cons', 'off', 'ok']], ok: ['off', 'cons'], t: { part: 'offset 0', cons: 'processou', off: 'próximo: 1' },
+            c: 'O Kafka anota, por grupo, até onde o leitor foi' },
+          { d: [['prod', 'part'], ['part', 'prod', 'ok']], ok: ['off'], on: ['part'], t: { part: 'offset 1 gravado', cons: 'processou', off: 'próximo: 1 · LAG 1' },
+            c: 'Mensagem nova: entra na posição 1' },
+          { d: [['part', 'cons']], ok: ['off'], on: ['cons'], t: { part: 'offset 1', cons: 'leu o offset 1', off: 'próximo: 1 · LAG 1' },
+            c: 'O consumer lê a posição 1' },
+          { d: [['cons', 'off', 'ok']], ok: ['off', 'cons'], t: { part: 'offset 1', cons: 'processou', off: 'próximo: 2 · LAG 0' },
+            c: 'LAG 0: o leitor alcançou o fim da fila', v: 'ok' },
+        ],
+        'consumer cai': [
+          { on: ['part'], t: { part: 'offset 0 e 1', cons: 'processou', off: 'próximo: 2 · LAG 0' },
+            c: 'O consumer já processou até o offset 1' },
+          { d: [['prod', 'part'], ['part', 'prod', 'ok']], on: ['part'], bad: ['cons'], t: { part: 'offset 2 gravado', cons: 'caiu ✘', off: 'próximo: 2 · LAG 1' },
+            c: 'O consumer cai. Chega a mensagem: entra no offset 2' },
+          { d: [['cons', 'off', 'ok']], ok: ['off'], on: ['cons'], t: { part: 'offset 2', cons: 'voltou', off: 'próximo: 2 · LAG 1' },
+            c: 'Ao voltar, ele pergunta ao Kafka: a partir de onde eu leio?' },
+          { d: [['part', 'cons']], ok: ['off'], on: ['cons'], t: { part: 'offset 2', cons: 'leu o offset 2', off: 'próximo: 2 · LAG 1' },
+            c: 'Lê a posição 2: nada foi perdido' },
+          { d: [['cons', 'off', 'ok']], ok: ['off', 'cons'], t: { part: 'offset 2', cons: 'processou', off: 'próximo: 3 · LAG 0' },
+            c: 'Anota o offset 3: o leitor voltou ao fim da fila', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '06 · a armadilha', titulo: 'whenComplete só informa',
+      def: 'ele avisa que o Kafka não recebeu, mas depois do COMMIT',
+      pm: [['−', 'saber da falha sem poder desfazê-la'], ['→', 'é o dual write: solução no cap. 7']],
+      codigo: '<code>kafkaTemplate.send(...).whenComplete(...)</code>',
+      grade: 'auto 40px auto 40px auto',
+      nos: [
+        { n: 'svc', t: 'EventoService', c: 1, r: '1/4' },
+        { a: 'a1', de: 'svc', para: 'db', s: 'COMMIT', c: 2, r: 1 },
+        { a: 'a2', de: 'svc', para: 'kafka', s: 'envia', c: 2, r: 2 },
+        { n: 'db', t: 'PostgreSQL', c: 3, r: 1 },
+        { n: 'kafka', t: 'Kafka', c: 3, r: 3 },
+        { a: 'a4', de: 'kafka', para: 'log', c: 4, r: 2 },
+        { n: 'log', t: 'whenComplete', s: 'log', c: 5, r: 2 },
+      ],
+      cenas: {
+        'o Kafka não recebe': [
+          { d: [['svc', 'db', 'ok']], ok: ['db'], t: { db: 'COMMIT ✔' }, c: 'O evento é gravado e confirmado' },
+          { d: [['svc', 'kafka', 'bad']], ok: ['db'], bad: ['kafka'], t: { db: 'COMMIT ✔', kafka: 'não recebeu ✘' }, c: 'O envio ao Kafka falha' },
+          { d: [['kafka', 'log', 'red']], ok: ['db'], bad: ['kafka', 'log'], t: { db: 'COMMIT ✔', kafka: 'não recebeu', log: 'ERRO CRÍTICO…' },
+            c: 'O whenComplete avisa… depois do COMMIT' },
+          { ok: ['db'], bad: ['kafka', 'log'], t: { db: 'tem o evento', kafka: 'nunca soube', log: 'só uma linha de log' },
+            c: 'Saber da falha sem poder desfazê-la: é o dual write do cap. 7', v: 'bad' },
+        ],
+        'o Kafka recebe': [
+          { d: [['svc', 'db', 'ok']], ok: ['db'], t: { db: 'COMMIT ✔' }, c: 'O COMMIT acontece primeiro' },
+          { d: [['svc', 'kafka', 'ok']], ok: ['db', 'kafka'], t: { db: 'COMMIT ✔', kafka: 'recebeu ✔' },
+            c: 'O envio ao Kafka é confirmado pelo broker' },
+          { d: [['kafka', 'log', 'ok']], ok: ['db', 'kafka', 'log'], t: { db: 'COMMIT ✔', kafka: 'recebeu ✔', log: 'OK: enviado' },
+            c: 'whenComplete registra o sucesso', v: 'ok' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 7 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 7, titulo: 'Dual write e Outbox', md: '07-dual-write-e-outbox.md',
+  anterior: '../06-mensageria-e-kafka/visual.html', proximo: '../08-idempotencia/visual.html',
+  cartoes: [
+    {
+      num: '07 · o problema', titulo: 'Dual write',
+      def: 'gravar em dois sistemas sem um commit que valha para os dois',
+      pm: [['−', 'trocar a ordem só troca o defeito'], ['−', 'o Kafka não desfaz o que recebeu']],
+      codigo: 'versão ingênua: <b>save()</b> + <b>enviar()</b> no mesmo <b>@Transactional</b>',
+      ligacao: '↓ a saída',
+      grade: 'auto 30px auto 30px auto',
+      nos: [
+        { n: 'post', t: 'POST /eventos', r: '1/3' },
+        { a: 'a1', de: 'post', para: 'svc', r: '1/3' },
+        { n: 'svc', t: 'EventoService', s: '@Transactional', r: '1/3' },
+        { a: 'a2', de: 'svc', para: 'db' },
+        { n: 'db', t: 'Postgres' },
+        { a: 'a3', de: 'svc', para: 'kafka', c: 4 },
+        { n: 'kafka', t: 'Kafka', c: 5 },
+      ],
+      cenas: {
+        'envia depois do commit': [
+          { on: ['post'], c: 'O usuário cria um evento' },
+          { d: [['post', 'svc'], ['svc', 'db']], on: ['svc', 'db'], t: { db: 'pendente' },
+            c: 'save(): o evento fica pendente na transação' },
+          { ok: ['db'], t: { db: 'COMMIT ✔' }, c: 'COMMIT: o evento existe no banco' },
+          { d: [['svc', 'kafka', 'bad']], ok: ['db'], bad: ['kafka'], t: { db: 'COMMIT ✔', kafka: 'fora do ar ✘' },
+            c: 'Agora avisa o Kafka… que está fora do ar' },
+          { ok: ['db'], bad: ['kafka', 'post'], t: { db: 'tem o evento', kafka: 'nunca soube', post: '201' },
+            c: 'Evento PERDIDO: está no banco, ninguém foi avisado', v: 'bad' },
+        ],
+        'envia antes do commit': [
+          { on: ['post'], c: 'O usuário cria um evento' },
+          { d: [['post', 'svc'], ['svc', 'db']], on: ['svc', 'db'], t: { db: 'pendente' },
+            c: 'save(): o evento fica pendente na transação' },
+          { d: [['svc', 'kafka']], on: ['db'], ok: ['kafka'], t: { db: 'pendente', kafka: 'recebeu ✔' },
+            c: 'Avisa o Kafka antes do commit. Isso não se desfaz' },
+          { d: [['svc', 'db', 'bad']], ok: ['kafka'], bad: ['db'], t: { db: 'COMMIT ✘ rollback', kafka: 'recebeu ✔' },
+            c: 'O COMMIT falha: o banco desfaz, o Kafka não' },
+          { bad: ['kafka', 'db', 'post'], t: { db: 'sem o evento', kafka: 'avisou o evento', post: '500' },
+            c: 'Evento FANTASMA: todos sabem de um evento que não existe', v: 'bad' },
+        ],
+      },
+    },
+    {
+      num: '07 · a solução', titulo: 'Transactional Outbox',
+      def: 'grava o aviso no próprio banco, na mesma transação, e publica depois',
+      pm: [['+', 'nunca perde, nunca inventa'], ['+', 'a API não espera o Kafka'], ['−', 'pode repetir a mensagem']],
+      codigo: '<b>OutboxPublisher</b> (MANDATORY) · <b>OutboxRelay</b> (@Scheduled 1 s) · tabela <b>outbox_eventos</b>',
+      ligacao: '↓ o preço',
+      grade: 'auto 30px auto 30px auto',
+      nos: [
+        { n: 'post', t: 'POST /eventos' },
+        { a: 'a1', de: 'post', para: 'tx' },
+        { g: 'tx', t: 'uma transação', filhos: [{ n: 'ev', t: 'INSERT', s: 'evento' }, { n: 'bi', t: 'INSERT', s: 'bilhete' }] },
+        { a: 'a2', de: 'tx', para: 'db' },
+        { n: 'db', t: 'ticketdb' },
+        { a: 'a3', de: 'db', para: 'relay', s: 'lê pendentes', c: 5 },
+        { n: 'ped', t: 'ticket-orders', c: 1 },
+        { a: 'a5', de: 'kafka', para: 'ped' },
+        { n: 'kafka', t: 'Kafka' },
+        { a: 'a4', de: 'relay', para: 'kafka' },
+        { n: 'relay', t: 'OutboxRelay', s: 'a cada 1 s' },
+      ],
+      cenas: {
+        'normal': [
+          { on: ['post'], c: 'O usuário cria um evento' },
+          { d: [['post', 'tx']], on: ['tx', 'ev', 'bi'], c: 'Uma transação grava o evento E o bilhete' },
+          { d: [['tx', 'db', 'ok']], ok: ['tx', 'ev', 'bi', 'db', 'post'], t: { db: 'bilhete pendente', post: '201 ✔' },
+            c: 'COMMIT e 201: o usuário já foi embora' },
+          { d: [['db', 'relay']], on: ['relay'], t: { db: 'bilhete pendente', relay: 'achou 1 pendente' },
+            c: 'O relay (a cada 1 s) acha o bilhete pendente' },
+          { d: [['relay', 'kafka'], ['kafka', 'relay', 'ok']], ok: ['kafka'], on: ['relay'],
+            t: { db: 'bilhete pendente', kafka: 'ack ✔', relay: 'recebeu o ack' }, c: 'Publica e espera o ack do broker' },
+          { d: [['relay', 'db', 'ok']], ok: ['kafka', 'db'], t: { db: 'enviado_em +0,8 s', kafka: 'ack ✔' },
+            c: 'Só DEPOIS do ack ele marca enviado_em' },
+          { d: [['kafka', 'ped']], ok: ['ped', 'db'], t: { db: 'enviado_em +0,8 s', ped: 'recebeu ✔' },
+            c: 'O pedidos fica sabendo', v: 'ok' },
+        ],
+        'Kafka fora do ar': [
+          { on: ['post'], bad: ['kafka'], t: { kafka: 'fora do ar' }, c: 'docker stop ticket-kafka-1, e o usuário cria um evento' },
+          { d: [['post', 'tx']], on: ['tx', 'ev', 'bi'], bad: ['kafka'], t: { kafka: 'fora do ar' },
+            c: 'Uma transação grava o evento E o bilhete' },
+          { d: [['tx', 'db', 'ok']], ok: ['tx', 'ev', 'bi', 'db', 'post'], bad: ['kafka'],
+            t: { db: 'bilhete pendente', post: '201 ✔', kafka: 'fora do ar' }, c: 'HTTP 201 com o broker desligado: a API nem percebeu' },
+          { d: [['db', 'relay']], on: ['relay'], bad: ['kafka'], t: { db: 'bilhete pendente', kafka: 'fora do ar', relay: 'achou 1 pendente' },
+            c: 'O relay acha o bilhete pendente' },
+          { d: [['relay', 'kafka', 'bad']], on: ['relay'], bad: ['kafka'], t: { db: 'bilhete pendente', kafka: 'timeout ✘', relay: 'falhou' },
+            c: 'Tenta publicar: timeout (com o broker fora, o send() trava até 60 s)' },
+          { ok: ['db'], on: ['relay'], bad: ['kafka'], t: { db: 'pendente: nada perdido', kafka: 'fora do ar', relay: 'próximo ciclo' },
+            c: 'O bilhete continua pendente. Nada perdido, nada inventado' },
+          { on: ['kafka'], t: { db: 'bilhete pendente', kafka: 'voltou' }, c: 'docker start ticket-kafka-1' },
+          { d: [['db', 'relay']], on: ['relay', 'kafka'], t: { db: 'bilhete pendente', kafka: 'voltou', relay: 'achou 1 pendente' },
+            c: 'O próximo ciclo acha o mesmo bilhete, ainda pendente' },
+          { d: [['relay', 'kafka'], ['kafka', 'relay', 'ok']], on: ['relay'], ok: ['kafka'],
+            t: { db: 'bilhete pendente', kafka: 'ack ✔', relay: 'recebeu o ack' }, c: 'Publica, e desta vez o ack chega' },
+          { d: [['relay', 'db', 'ok']], ok: ['kafka', 'db'], t: { db: 'enviado_em +1 min 27 s', kafka: 'ack ✔' },
+            c: 'Marca enviado_em: o bilhete esperou 1 min 27 s' },
+          { d: [['kafka', 'ped']], ok: ['db', 'ped'], t: { db: 'enviado_em +1 min 27 s', ped: 'recebeu ✔' },
+            c: 'O pedidos recebe. Nada se perdeu, e a API nunca caiu', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '07 · o que sobra', titulo: 'At-least-once',
+      def: 'entrega pelo menos uma vez: nunca perde, pode repetir',
+      pm: [['−', 'o relay cai entre o ack e o enviado_em'], ['→', 'quem consome paga a conta']],
+      codigo: 'não é bug: é o preço de "não perder" sem commit comum',
+      grade: 'auto 30px auto 30px auto',
+      nos: [
+        { n: 'relay', t: 'OutboxRelay' },
+        { a: 'a1', de: 'relay', para: 'kafka' },
+        { n: 'kafka', t: 'Kafka' },
+        { a: 'a2', de: 'kafka', para: 'ped' },
+        { n: 'ped', t: 'ticket-orders' },
+        { a: 'a3', de: 'relay', para: 'db', s: 'marca', c: 1 },
+        { n: 'db', t: 'enviado_em', c: 1 },
+      ],
+      cenas: {
+        'o relay cai no meio': [
+          { d: [['relay', 'kafka']], on: ['relay', 'kafka'], t: { relay: 'publica X', db: '—' }, c: 'O relay publica o bilhete X' },
+          { d: [['kafka', 'relay', 'ok']], ok: ['kafka'], on: ['relay'], t: { relay: 'recebeu o ack', kafka: 'ack ✔', db: '—' },
+            c: 'O Kafka guardou X e devolve o ack' },
+          { d: [['kafka', 'ped']], ok: ['kafka', 'ped'], on: ['relay'],
+            t: { relay: 'recebeu o ack', kafka: 'ack ✔', ped: 'X (1ª vez)', db: '—' }, c: 'O pedidos recebe X pela 1ª vez' },
+          { bad: ['relay'], ok: ['kafka'], t: { relay: 'caiu aqui ✘', kafka: 'ack ✔', ped: 'X (1ª vez)', db: '—' },
+            c: 'O relay morre entre o ack e a marcação' },
+          { d: [['relay', 'db', 'bad']], bad: ['relay', 'db'], t: { relay: 'caiu', ped: 'X (1ª vez)', db: 'não gravou' },
+            c: 'enviado_em nunca foi gravado' },
+          { d: [['db', 'relay']], on: ['relay'], bad: ['db'], t: { relay: 'voltou: X pendente', ped: 'X (1ª vez)', db: 'vazio' },
+            c: 'Ao voltar, X ainda parece pendente' },
+          { d: [['relay', 'kafka']], on: ['relay', 'kafka'], bad: ['db'], t: { relay: 'publica X de novo', ped: 'X (1ª vez)', db: 'vazio' },
+            c: 'Publica X de novo' },
+          { d: [['kafka', 'ped', 'red']], bad: ['ped'], t: { relay: 'publicou', ped: 'X (2ª vez!)', db: 'vazio' },
+            c: 'O pedidos recebe X duas vezes → precisa ser idempotente (cap. 8)', v: 'bad' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>
