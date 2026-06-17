@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 10 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 10, titulo: 'Concorrência no estoque', md: '10-concorrencia-e-estoque.md',
+  anterior: '../09-falhas-retentativas-e-dlt/visual.html', proximo: '../11-testes-e-proximos-passos/visual.html',
+  cartoes: [
+    {
+      num: '10 · ler, conferir, gravar', titulo: 'Race condition: check-then-act',
+      def: 'os dois conferem o mesmo estoque antes de qualquer um gravar',
+      pm: [['−', 'lost update: um UPDATE apaga o outro'], ['−', 'o SELECT comum não trava nada (MVCC)']],
+      codigo: '<b>EstoqueService.reservarIngenuo</b> · teste: 50 compradores, estoque 10',
+      ligacao: '↓ o reflexo que não salva',
+      grade: 'auto 70px auto 70px auto',
+      nos: [
+        { n: 'A', t: 'Comprador A', c: 1, r: 1 },
+        { n: 'B', t: 'Comprador B', c: 1, r: 2 },
+        { n: 'db', t: 'Postgres', s: 'estoque = 1', c: 3, r: '1/3' },
+        { n: 'res', t: 'Resultado', c: 5, r: '1/3' },
+      ],
+      cenas: {
+        'dois ao mesmo tempo': [
+          { d: [['A', 'db'], ['db', 'A', 'ok']], on: ['A'], t: { db: 'estoque = 1', A: 'leu 1' }, c: 'A lê o estoque: 1' },
+          { d: [['B', 'db'], ['db', 'B', 'ok']], on: ['A', 'B'], t: { db: 'estoque = 1', A: 'leu 1', B: 'leu 1 (não esperou)' },
+            c: 'B lê também: 1. O SELECT não trava' },
+          { on: ['A', 'B'], t: { db: 'estoque = 1', A: '1 ≥ 1 ✔', B: '1 ≥ 1 ✔' }, c: 'Os dois conferem "1 ≥ 1" e passam' },
+          { d: [['A', 'db', 'ok']], on: ['B'], ok: ['A'], t: { db: 'estoque = 0', A: 'UPDATE = 0', B: '1 ≥ 1 ✔' }, c: 'A grava 0' },
+          { d: [['B', 'db', 'red']], bad: ['B', 'db'], ok: ['A'], t: { db: 'estoque = 0', A: 'vendeu', B: 'UPDATE = 0 (o mesmo 0)' },
+            c: 'B grava o MESMO 0, por cima' },
+          { d: [['db', 'res', 'red']], bad: ['res', 'db'], t: { db: 'banco diz 0', res: '2 vendidos de 1', A: 'vendeu', B: 'vendeu' },
+            c: 'Lost update. No teste: vendidos=50 de um estoque de 10', v: 'bad' },
+        ],
+        'um de cada vez': [
+          { d: [['A', 'db'], ['db', 'A', 'ok']], on: ['A'], t: { db: 'estoque = 1', A: 'leu 1' }, c: 'A lê o estoque: 1' },
+          { d: [['A', 'db', 'ok']], on: ['db'], ok: ['A'], t: { db: 'estoque = 0', A: 'UPDATE = 1 · vendeu ✔' },
+            c: 'A grava 0 antes de B ler' },
+          { d: [['B', 'db'], ['db', 'B', 'ok']], on: ['B'], ok: ['A'], t: { db: 'estoque = 0', A: 'vendeu ✔', B: 'leu 0' },
+            c: 'B lê: 0' },
+          { on: ['B'], ok: ['A'], t: { db: 'estoque = 0', A: 'vendeu ✔', B: '0 < 1 → recusado' },
+            c: 'B é recusado: nada mais é vendido' },
+          { d: [['db', 'res', 'ok']], ok: ['res', 'A'], t: { db: 'estoque = 0', res: 'vendidos=1 recusados=1', A: 'vendeu ✔', B: 'recusado' },
+            c: 'As contas fecham: 1 venda, 1 recusa', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '10 · trava local', titulo: 'synchronized não salva',
+      def: 'synchronized só coordena threads de uma mesma JVM',
+      pm: [['−', 'com 2 réplicas, cada uma tem o seu lock'], ['−', 'passa no teste (1 JVM) e quebra em produção']],
+      codigo: 'a trava precisa ficar onde todas as réplicas enxergam: no banco',
+      ligacao: '↓ as duas versões que funcionam',
+      grade: 'auto 110px auto',
+      nos: [
+        { n: 'r1', t: 'réplica :8081', s: 'synchronized', c: 1, r: 1 },
+        { n: 'r2', t: 'réplica :8083', s: 'synchronized', c: 1, r: 2 },
+        { n: 'db', t: 'Postgres', s: 'estoque = 1', c: 3, r: '1/3' },
+      ],
+      cenas: {
+        'duas réplicas': [
+          { on: ['r1', 'r2'], t: { r1: 'lock da 8081 ✔', r2: 'lock da 8083 ✔', db: 'estoque = 1' },
+            c: 'Cada réplica pega o próprio lock: as duas "conseguem"' },
+          { d: [['r1', 'db'], ['r2', 'db']], on: ['r1', 'r2'], t: { r1: 'leu 1', r2: 'leu 1', db: 'estoque = 1' }, c: 'As duas leem 1' },
+          { d: [['r1', 'db', 'red'], ['r2', 'db', 'red']], bad: ['db'], t: { r1: 'vendeu', r2: 'vendeu', db: '2 vendidos de 1' },
+            c: 'As duas vendem o último ingresso', v: 'bad' },
+        ],
+        'uma réplica': [
+          { on: ['r1'], t: { r1: 'lock da 8081 ✔', db: 'estoque = 1' }, c: 'Com uma só réplica, o synchronized serializa os pedidos' },
+          { d: [['r1', 'db'], ['db', 'r1', 'ok']], on: ['r1'], ok: ['db'], t: { r1: 'leu 1', db: 'estoque = 1' }, c: 'Lê 1 dentro do lock' },
+          { d: [['r1', 'db', 'ok']], ok: ['db'], on: ['r1'], t: { r1: 'vendeu ✔', db: 'estoque = 0' }, c: 'Grava 0 e libera o lock' },
+          { d: [['r1', 'db'], ['db', 'r1', 'ok']], on: ['r1'], ok: ['db'], t: { r1: 'leu 0 → recusado', db: 'estoque = 0' },
+            c: 'O segundo pedido, na mesma JVM, lê 0 e é recusado' },
+          { on: ['r1'], ok: ['db'], t: { r1: 'vendidos=1 recusados=1', db: 'estoque = 0' },
+            c: 'Com uma JVM, o lock funciona. O problema aparece com a 2ª réplica', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '10 · a trava no lugar certo', titulo: 'Soluções no banco',
+      def: 'conferir e gravar sem intervalo para ninguém entrar no meio',
+      pm: [['+', 'as duas são corretas: dá para escolher uma ou outra'], ['+', 'UPDATE condicional: 1 comando, trava curta (recomendada)'], ['+', 'FOR UPDATE: trava mais longa, serve para regra complexa']],
+      codigo: '<b>TipoIngressoRepository</b>: <b>buscarParaReserva</b> (@Lock) · <b>baixarEstoque</b> (@Modifying)',
+      grade: 'auto 70px auto 70px auto',
+      nos: [
+        { n: 'A', t: 'Comprador A', c: 1, r: 1 },
+        { n: 'B', t: 'Comprador B', c: 1, r: 2 },
+        { n: 'db', t: 'Postgres', s: 'estoque = 1', c: 3, r: '1/3' },
+        { n: 'res', t: 'Resultado', c: 5, r: '1/3' },
+      ],
+      cenas: {
+        'SELECT … FOR UPDATE': [
+          { d: [['A', 'db'], ['db', 'A', 'ok']], on: ['A', 'db'], t: { db: 'linha TRAVADA por A', A: 'leu 1' },
+            c: 'A lê com FOR UPDATE: a linha fica travada até o COMMIT' },
+          { d: [['B', 'db', 'bad']], on: ['A', 'db'], bad: ['B'], t: { db: 'linha TRAVADA por A', A: 'leu 1', B: 'esperando…' },
+            c: 'B tenta ler e espera na fila' },
+          { d: [['A', 'db', 'ok']], ok: ['A', 'db'], bad: ['B'], t: { db: '0 · COMMIT (solta)', A: 'vendeu ✔', B: 'esperando…' },
+            c: 'A grava 0 e faz COMMIT: solta a linha' },
+          { d: [['db', 'B', 'red']], ok: ['A', 'db'], bad: ['B'], t: { db: 'estoque = 0', A: 'vendeu ✔', B: 'leu 0 → recusado' },
+            c: 'B lê o valor atual, 0, e é recusado' },
+          { d: [['db', 'res', 'ok']], ok: ['res', 'A', 'db'], t: { db: 'estoque = 0', res: 'vendidos=10 recusados=40', A: 'vendeu ✔', B: 'recusado' },
+            c: 'As contas fecham, sempre com os mesmos números', v: 'ok' },
+        ],
+        'UPDATE condicional': [
+          { d: [['A', 'db', 'ok']], ok: ['A', 'db'], t: { db: 'UPDATE … WHERE qtd >= 1', A: '1 linha afetada ✔' },
+            c: 'A: confere e subtrai no mesmo comando → 1 linha' },
+          { d: [['B', 'db', 'red']], ok: ['A'], bad: ['B'], t: { db: 'estoque = 0', A: 'vendeu ✔', B: '0 linhas → 409' },
+            c: 'B: o WHERE já não bate → 0 linhas → recusado (409)' },
+          { d: [['db', 'res', 'ok']], ok: ['res', 'A', 'db'], t: { db: 'estoque = 0', res: 'vendidos=10 recusados=40', A: 'vendeu ✔', B: 'recusado' },
+            c: 'Linhas afetadas como decisão, igual ao 1 ou 0 do cap. 8', v: 'ok' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>

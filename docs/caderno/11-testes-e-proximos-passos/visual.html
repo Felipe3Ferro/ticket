@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 11 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 11, titulo: 'O que os testes provam', md: '11-testes-e-proximos-passos.md',
+  anterior: '../10-concorrencia-e-estoque/visual.html',
+  cartoes: [
+    {
+      num: '11 · onde mora o defeito', titulo: 'Mock não prova concorrência',
+      def: 'o defeito vive no banco; um @Mock responde o que o teste mandar',
+      pm: [['−', 'com mock: passa, e não prova nada'], ['+', 'com Postgres real: mostra a corrida e a correção']],
+      codigo: '<b>EstoqueConcorrenciaTest</b> com Postgres de verdade',
+      ligacao: '↓ de onde vem esse Postgres',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 't', t: 'Teste', s: '50 threads', c: 1, r: 1 },
+        { n: 'svc', t: 'EstoqueService', c: 3, r: 1 },
+        { n: 'mock', t: '@Mock', x: 'tracejado', c: 5, r: 1 },
+        { n: 'db', t: 'Postgres real', s: 'Testcontainers', c: 5, r: 2 },
+      ],
+      cenas: {
+        'com @Mock': [
+          { d: [['t', 'svc'], ['svc', 'mock'], ['mock', 'svc', 'ok']], ok: ['mock'], t: { mock: 'responde o combinado' },
+            c: 'O mock devolve o que o teste mandou' },
+          { ok: ['t', 'mock'], t: { t: 'passou ✔', mock: 'sem MVCC, sem corrida' },
+            c: 'Passa, e não provou nada: a corrida mora no banco', v: 'bad' },
+        ],
+        'com Postgres real': [
+          { d: [['t', 'svc'], ['svc', 'db'], ['db', 'svc', 'red']], bad: ['db'], t: { db: 'corrida de verdade' },
+            c: 'Versão ingênua: o banco mostra a corrida' },
+          { bad: ['t', 'db'], t: { t: 'vendidos=50 · estoqueFinal=3', db: 'muda a cada rodada' }, c: 'O teste documenta a falha' },
+          { d: [['t', 'svc'], ['svc', 'db'], ['db', 'svc', 'ok']], ok: ['db', 't'], t: { t: 'vendidos=10 recusados=40', db: 'UPDATE condicional' },
+            c: 'Versão atômica: sempre os mesmos números', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '11 · Testcontainers', titulo: 'Teste hermético',
+      def: 'o teste traz a própria infraestrutura e a joga fora no fim',
+      pm: [['+', 'não precisa de make infra-up, só do Docker aberto'], ['−', 'teste novo sem @Import usa o banco local']],
+      codigo: '<b>PostgresDescartavel</b> · <b>RedisDescartavel</b> · <b>@ServiceConnection</b>',
+      ligacao: '↓ o teste que falhava às vezes',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 't', t: 'Teste', c: 1, r: 1 },
+        { n: 'tc', t: 'Testcontainers', c: 3, r: 1 },
+        { n: 'pg', t: 'Postgres descartável', c: 5, r: 1 },
+        { n: 'loc', t: 'banco de dev', s: 'make infra-up', c: 5, r: 2 },
+      ],
+      cenas: {
+        'com @Import': [
+          { d: [['t', 'tc'], ['tc', 'pg', 'ok']], ok: ['pg'], t: { pg: 'subiu ✔', tc: 'Docker aberto' },
+            c: '@Import liga o container: o Postgres descartável sobe' },
+          { d: [['t', 'pg'], ['pg', 't', 'ok']], ok: ['pg', 't'], t: { pg: 'em uso', t: 'rodando', loc: 'intocado' },
+            c: '@ServiceConnection conecta o Spring nele, e não no do application.yml' },
+          { ok: ['t', 'loc'], t: { pg: 'jogado fora', t: 'passou ✔', loc: 'intocado ✔' },
+            c: 'No fim, o container vai embora. Nada foi gravado no banco de dev', v: 'ok' },
+        ],
+        'esqueceu o @Import': [
+          { d: [['t', 'loc', 'red']], bad: ['loc'], t: { loc: 'gravando aqui ✘', tc: 'nem foi chamado' },
+            c: 'Sem @Import, o teste usa o banco local' },
+          { bad: ['loc', 't'], t: { loc: 'sujo', t: 'depende do make infra-up' },
+            c: 'O teste depende da máquina e suja o banco de desenvolvimento', v: 'bad' },
+        ],
+      },
+    },
+    {
+      num: '11 · o teste que falhava às vezes', titulo: 'Flaky test',
+      def: 'o método terminou, mas a chave só aparecia no Redis 9 a 14 ms depois',
+      pm: [['−', 'olhar o cache na linha seguinte: falha sem erro nenhum'], ['+', 'esperar a chave aparecer (até 2 s)']],
+      codigo: '<b>aguardarNoCache</b> no <b>CacheComErroConcorrenciaTest</b>',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 't', t: 'Teste', c: 1, r: 1 },
+        { n: 'svc', t: 'buscarEventoPorId', c: 3, r: 1 },
+        { n: 'redis', t: 'Redis', c: 5, r: 1 },
+      ],
+      cenas: {
+        'olhar na hora': [
+          { d: [['t', 'svc'], ['svc', 't', 'ok']], ok: ['svc'], t: { svc: 'retornou', redis: 'SET a caminho…' }, c: 'O método devolve a resposta' },
+          { d: [['t', 'redis', 'red']], bad: ['t', 'redis'], t: { svc: 'retornou', redis: 'ainda vazio', t: 'FALHOU (sem erro)' },
+            c: 'O teste olha o Redis na linha seguinte: a chave ainda não chegou', v: 'bad' },
+        ],
+        'esperar a chave': [
+          { d: [['t', 'svc'], ['svc', 't', 'ok']], ok: ['svc'], t: { svc: 'retornou', redis: 'SET a caminho…' }, c: 'O método devolve a resposta' },
+          { d: [['t', 'redis'], ['t', 'redis']], on: ['t'], t: { svc: 'retornou', t: 'aguardarNoCache…', redis: '+9 a 14 ms: chegou' },
+            c: 'O teste espera a chave aparecer, até 2 s' },
+          { d: [['redis', 't', 'ok']], ok: ['t', 'redis'], t: { t: 'passou ✔, sempre', redis: 'chave presente' },
+            c: 'Estável: o resultado não depende mais de sorte', v: 'ok' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>

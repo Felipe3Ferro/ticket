@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 9 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 9, titulo: 'Falhas, retentativas e DLT', md: '09-falhas-retentativas-e-dlt.md',
+  anterior: '../08-idempotencia/visual.html', proximo: '../10-concorrencia-e-estoque/visual.html',
+  cartoes: [
+    {
+      num: '09 · quantas vezes e quanto esperar', titulo: 'Backoff exponencial',
+      def: 'cada nova tentativa espera o dobro da anterior',
+      pm: [['+', 'dá tempo de o problema passar'], ['−', 'padrão do Spring: 10 tentativas em milissegundos, depois descarta']],
+      codigo: '<b>KafkaErrorHandlerConfig</b> · <b>ExponentialBackOff</b>(1000, 2.0) · 4 retentativas',
+      ligacao: '↓ para onde vai a que nunca dá certo',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 'kafka', t: 'evento.criado', c: 1, r: 1 },
+        { n: 'cons', t: 'Consumer', s: 'SIMULAR_FALHA = true', c: 3, r: 1 },
+        { n: 'dlt', t: 'evento.criado.DLT', c: 5, r: 1 },
+        { n: 'esp', t: 'espera', c: 3, r: 2 },
+        { n: 'lixo', t: 'descartada', x: 'tracejado', c: 5, r: 2 },
+      ],
+      cenas: {
+        'padrão do Spring': [
+          { d: [['kafka', 'cons', 'bad']], bad: ['cons'], t: { cons: 'tentativa 1 ✘', esp: '0 ms' }, c: 'Falha' },
+          { d: [['kafka', 'cons', 'bad'], ['kafka', 'cons', 'bad']], bad: ['cons'], t: { cons: 'tentativas 2 e 3 ✘', esp: '0 ms' },
+            c: 'Tenta de novo, sem espera' },
+          { d: [['kafka', 'cons', 'bad']], bad: ['cons'], t: { cons: '… tentativa 10 ✘', esp: 'tudo em milissegundos' },
+            c: 'Dez marteladas num sistema que já está mal' },
+          { d: [['cons', 'lixo', 'red']], bad: ['lixo', 'cons'], t: { cons: 'desistiu', lixo: 'sumiu (só o log)' },
+            c: 'Descarta e segue: o evento se perdeu em silêncio', v: 'bad' },
+        ],
+        'nossa configuração': [
+          { d: [['kafka', 'cons', 'bad']], bad: ['cons'], t: { cons: 'entrega 1 ✘', esp: '—' }, c: '11:10:31.545 · a 1ª entrega falha' },
+          { d: [['cons', 'esp'], ['esp', 'cons']], bad: ['cons'], on: ['esp'], t: { cons: 'entrega 1 ✘', esp: 'esperando 1 s' },
+            c: 'Espera 1 s antes de tentar de novo' },
+          { d: [['kafka', 'cons', 'bad']], bad: ['cons'], t: { cons: 'entrega 2 ✘', esp: 'esperou 1 s' }, c: '11:10:32.634 · a 2ª entrega falha' },
+          { d: [['cons', 'esp'], ['esp', 'cons']], bad: ['cons'], on: ['esp'], t: { cons: 'entrega 2 ✘', esp: 'esperando 2 s' },
+            c: 'Espera o dobro: 2 s' },
+          { d: [['kafka', 'cons', 'bad']], bad: ['cons'], t: { cons: 'entrega 3 ✘', esp: 'esperou 2 s' }, c: '11:10:34.724 · a 3ª entrega falha' },
+          { d: [['cons', 'esp'], ['esp', 'cons']], bad: ['cons'], on: ['esp'], t: { cons: 'entrega 3 ✘', esp: 'esperando 4 s' },
+            c: 'Espera o dobro: 4 s' },
+          { d: [['kafka', 'cons', 'bad']], bad: ['cons'], t: { cons: 'entrega 4 ✘', esp: 'esperou 4 s' }, c: '11:10:38.771 · a 4ª entrega falha' },
+          { d: [['cons', 'esp'], ['esp', 'cons']], bad: ['cons'], on: ['esp'], t: { cons: 'entrega 4 ✘', esp: 'esperando 8 s' },
+            c: 'Espera o dobro: 8 s' },
+          { d: [['kafka', 'cons', 'bad']], bad: ['cons'], t: { cons: 'entrega 5 ✘', esp: 'esperou 8 s' },
+            c: '11:10:46.864 · a 5ª entrega falha: acabaram as 4 retentativas' },
+          { d: [['cons', 'dlt', 'ok']], ok: ['dlt'], bad: ['cons'], t: { cons: 'esgotou', dlt: 'guardada, com o motivo', esp: '1, 2, 4, 8 s' },
+            c: 'Esgotou: vai para a DLT, guardada. Não some', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '09 · a mensagem envenenada', titulo: 'Dead Letter Topic',
+      def: 'a mensagem que sempre falha sai da frente, mas fica guardada',
+      pm: [['+', 'a fila não trava'], ['+', 'os headers contam o motivo'], ['→', 'reprocessar é decisão humana']],
+      codigo: '<b>DeadLetterPublishingRecoverer</b> · <b>KafkaTopics.EVENTO_CRIADO_DLT</b>, declarado só no pedidos',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 'fila', t: 'evento.criado', s: 'X, Y', c: 1, r: 1 },
+        { n: 'cons', t: 'Consumer', c: 3, r: 1 },
+        { n: 'ok', t: 'mensagens_processadas', c: 5, r: 1 },
+        { n: 'dlt', t: 'evento.criado.DLT', c: 3, r: 2 },
+        { n: 'hum', t: 'Pessoa', s: 'investiga', c: 1, r: 2 },
+      ],
+      cenas: {
+        'X envenenada, Y normal': [
+          { d: [['fila', 'cons', 'bad']], bad: ['cons'], t: { fila: 'X, Y', cons: 'X falhou 5×' }, c: 'X falha em todas as tentativas' },
+          { d: [['cons', 'dlt', 'red']], bad: ['dlt'], t: { fila: 'Y', dlt: 'X + motivo nos headers', cons: '—' },
+            c: 'X vai para a DLT, com a exceção nos headers' },
+          { d: [['fila', 'cons']], on: ['cons'], bad: ['dlt'], t: { fila: '—', cons: 'Y', dlt: 'X + motivo' },
+            c: 'A próxima mensagem, Y, chega normalmente: a fila não travou' },
+          { d: [['cons', 'ok', 'ok']], ok: ['ok'], bad: ['dlt'], t: { fila: '—', cons: 'Y ✔', ok: 'Y processada', dlt: 'X + motivo' },
+            c: 'Y é processada' },
+          { d: [['dlt', 'hum']], on: ['hum'], ok: ['ok'], t: { dlt: 'X + motivo', hum: 'lê o motivo, corrige', ok: 'Y processada' },
+            c: 'Alguém investiga com o motivo em mãos' },
+          { d: [['hum', 'fila']], on: ['fila'], ok: ['ok'], t: { hum: 'republicou X', fila: 'X', ok: 'Y processada', dlt: 'X + motivo' },
+            c: 'Depois de corrigir a causa, a pessoa republica X: reprocessar é decisão humana' },
+          { d: [['fila', 'cons']], on: ['cons'], ok: ['ok'], t: { hum: 'republicou X', fila: '—', cons: 'X', ok: 'Y processada', dlt: 'X + motivo' },
+            c: 'X chega ao consumer de novo' },
+          { d: [['cons', 'ok', 'ok']], ok: ['ok', 'hum'], t: { hum: 'republicou X', fila: '—', cons: 'X ✔', ok: 'X e Y processadas', dlt: 'X + motivo (histórico)' },
+            c: 'Agora X passa', v: 'ok' },
+        ],
+        'sem falha': [
+          { d: [['fila', 'cons']], on: ['cons'], t: { fila: 'Y', cons: 'Y' }, c: 'Y chega ao consumer' },
+          { d: [['cons', 'ok', 'ok']], ok: ['ok'], t: { fila: 'Y', cons: 'Y ✔', ok: 'Y processada' },
+            c: 'Processa com sucesso e grava em mensagens_processadas' },
+          { ok: ['ok'], t: { fila: '—', cons: '—', ok: 'Y processada' },
+            c: 'Sem retentativa e sem DLT: o caminho normal não passa por eles', v: 'ok' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>

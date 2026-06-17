@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cap. 8 — visual</title>
+<link rel="stylesheet" href="../_visual/visual.css">
+</head>
+<body>
+<main id="pagina"></main>
+<script>
+window.PAGINA = {
+  cap: 8, titulo: 'Idempotência', md: '08-idempotencia.md',
+  anterior: '../07-dual-write-e-outbox/visual.html', proximo: '../09-falhas-retentativas-e-dlt/visual.html',
+  cartoes: [
+    {
+      num: '08 · o filtro', titulo: 'Idempotent consumer',
+      def: 'fazer uma vez ou dez vezes dá o mesmo resultado',
+      pm: [['+', 'duplicata descartada SEM exceção: o offset avança'], ['−', 'exceção na duplicata = reentrega para sempre']],
+      codigo: '<code>INSERT … ON CONFLICT (id) DO NOTHING</code> → 1 ou 0 · <b>registrarSeNova</b>',
+      ligacao: '↓ o jeito errado',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 'kafka', t: 'Kafka', c: 1, r: 1 },
+        { n: 'cons', t: 'EventoService', s: '@Transactional', c: 3, r: 1 },
+        { n: 'tab', t: 'mensagens_processadas', s: '4 ids', c: 5, r: 1 },
+        { n: 'off', t: 'offset', s: 'LAG 1', c: 1, r: 2 },
+        { n: 'proc', t: 'processa', c: 3, r: 2 },
+      ],
+      cenas: {
+        'mensagem nova': [
+          { d: [['kafka', 'cons']], on: ['cons'], t: { cons: 'id 7f3a…', off: 'LAG 1' }, c: 'Chega a mensagem 7f3a…' },
+          { d: [['cons', 'tab'], ['tab', 'cons', 'ok']], ok: ['tab'], on: ['cons'], t: { tab: 'INSERT → 1 (nova)', off: 'LAG 1' },
+            c: 'registrarSeNova devolve 1: id novo' },
+          { d: [['cons', 'proc', 'ok']], ok: ['tab', 'proc'], t: { tab: '5 ids', proc: 'processada ✔', off: 'LAG 1' },
+            c: 'Processa, no mesmo "tudo ou nada"' },
+          { d: [['cons', 'off', 'ok']], ok: ['tab', 'proc', 'off'], t: { tab: '5 ids', proc: 'processada ✔', off: 'LAG 0' },
+            c: 'Commit: o offset avança', v: 'ok' },
+        ],
+        'duplicata': [
+          { d: [['kafka', 'cons']], on: ['cons'], t: { cons: 'id 4c44… (de novo)', off: 'LAG 1' }, c: 'Chega uma mensagem já processada' },
+          { d: [['cons', 'tab'], ['tab', 'cons', 'red']], on: ['cons'], ok: ['tab'], t: { tab: 'INSERT → 0 (já existia)', off: 'LAG 1' },
+            c: 'registrarSeNova devolve 0' },
+          { on: ['cons'], ok: ['tab'], t: { tab: '4 ids', proc: 'não roda', cons: 'descarta, sem exceção', off: 'LAG 1' },
+            c: '"já foi processada: descartando como duplicata"' },
+          { d: [['cons', 'off', 'ok']], ok: ['tab', 'off'], t: { tab: 'continua 4', proc: 'não roda', off: 'LAG 0' },
+            c: 'Retornar sem exceção = sucesso: o offset avança', v: 'ok' },
+        ],
+        'reentrega forçada': [
+          { d: [['off', 'kafka']], on: ['kafka'], t: { off: '--reset-offsets --to-earliest', tab: '4 ids' },
+            c: 'Devolvi o ponteiro do grupo ao início' },
+          { d: [['kafka', 'cons']], on: ['cons'], t: { off: 'offset 0', cons: '4 mensagens antigas', tab: '4 ids' },
+            c: 'As quatro mensagens antigas chegam de novo' },
+          { d: [['cons', 'tab'], ['tab', 'cons', 'red']], on: ['cons'], ok: ['tab'],
+            t: { off: 'offset 0', cons: 'descarta as 4, sem exceção', tab: '0, 0, 0, 0' }, c: 'registrarSeNova devolve 0 para as quatro' },
+          { d: [['cons', 'off', 'ok']], ok: ['tab', 'off'], t: { tab: 'continua 4', proc: 'nada reprocessado', off: 'LAG 0' },
+            c: 'Nenhuma linha nova, LAG 0', v: 'ok' },
+        ],
+      },
+    },
+    {
+      num: '08 · marcar antes de processar', titulo: 'O jeito errado',
+      def: 'carimbar "processado" numa transação separada perde a mensagem em silêncio',
+      pm: [['−', 'vira at-most-once sem querer'], ['+', 'certo: id e processamento no mesmo @Transactional']],
+      codigo: '<b>@Transactional</b> no service · <b>Propagation.MANDATORY</b> no repositório',
+      grade: 'auto 50px auto 50px auto',
+      nos: [
+        { n: 'kafka', t: 'Kafka', s: 'mensagem X', c: 1, r: 1 },
+        { n: 'cons', t: 'Consumer', c: 3, r: 1 },
+        { n: 'tab', t: 'mensagens_processadas', c: 5, r: 1 },
+        { n: 'proc', t: 'processa', c: 3, r: 2 },
+      ],
+      cenas: {
+        'errado: transação própria': [
+          { d: [['kafka', 'cons']], on: ['cons'], t: { cons: 'X (1ª entrega)' }, c: 'Chega a mensagem X' },
+          { d: [['cons', 'tab', 'ok']], ok: ['tab'], t: { cons: 'X (1ª entrega)', tab: 'X confirmado na hora' },
+            c: 'O id X é gravado numa transação própria e confirmado na hora' },
+          { d: [['cons', 'proc', 'bad']], ok: ['tab'], bad: ['proc'], t: { tab: 'X', proc: 'FALHA ✘' }, c: 'O processamento falha' },
+          { d: [['kafka', 'cons']], on: ['cons'], ok: ['tab'], bad: ['proc'], t: { tab: 'X', proc: 'falhou', cons: 'X (retentativa)' },
+            c: 'O Kafka reentrega X' },
+          { d: [['cons', 'tab'], ['tab', 'cons', 'red']], bad: ['proc'], t: { tab: 'X já existe → 0', proc: 'falhou', cons: '"já vi": descarta' },
+            c: 'O id já existe, então descarta' },
+          { bad: ['proc', 'tab'], t: { tab: 'X "processada"', proc: 'NUNCA rodou', cons: 'log limpo' },
+            c: 'X consta como processada e nunca foi. E o log fica limpo', v: 'bad' },
+        ],
+        'certo: mesma transação': [
+          { d: [['kafka', 'cons']], on: ['cons'], t: { cons: 'X (1ª entrega)' }, c: 'Chega a mensagem X' },
+          { d: [['cons', 'tab']], on: ['tab'], t: { cons: 'X (1ª entrega)', tab: 'X (pendente)' },
+            c: 'O id X entra, mas sem commit: é a mesma transação do processamento' },
+          { d: [['cons', 'proc', 'bad']], on: ['tab'], bad: ['proc'], t: { tab: 'X (pendente)', proc: 'FALHA ✘' }, c: 'O processamento falha' },
+          { d: [['cons', 'tab', 'bad']], bad: ['proc'], ok: ['tab'], t: { tab: 'rollback: X sumiu', proc: 'falhou' }, c: 'Rollback: o id some junto' },
+          { d: [['kafka', 'cons']], on: ['cons'], t: { cons: 'X (retentativa)', tab: 'vazio', proc: 'falhou' }, c: 'O Kafka reentrega X' },
+          { d: [['cons', 'tab'], ['tab', 'cons', 'ok']], ok: ['tab'], t: { cons: 'X (retentativa)', tab: 'X → 1 (nova)' },
+            c: 'O id não existe mais, então registrarSeNova devolve 1' },
+          { d: [['cons', 'proc', 'ok']], ok: ['tab', 'proc'], t: { tab: 'X → 1 (nova)', proc: 'processada ✔' },
+            c: 'Processa de verdade: a retentativa foi uma tentativa real', v: 'ok' },
+        ],
+      },
+    },
+  ],
+};
+</script>
+<script src="../_visual/visual.js"></script>
+</body>
+</html>
