@@ -324,6 +324,10 @@ um capítulo por assunto.
 3. Rodapé com links para os arquivos relacionados
 
 ### `docs/caderno/` — um capítulo por problema, com diagrama e código real
+- Cada capítulo é uma **pasta** `NN-assunto/` com dois arquivos: o texto `NN-assunto.md` e a
+  versão visual `visual.html` (cartões com pouco texto e uma bolinha percorrendo o fluxo). O
+  `visual.html` só declara `window.PAGINA` (cartões, caixas e passos); o motor é um só, em
+  `docs/caderno/_visual/` (`visual.css` e `visual.js`, que documenta o formato no topo)
 - Cada capítulo junta, nesta ordem: o problema (porquê, analogia curta), a ideia da solução,
   o diagrama de como funciona, o código real e a prova (teste, ou lacuna se não existir)
 - Escolha o diagrama pelo que quer mostrar:
@@ -336,7 +340,7 @@ um capítulo por assunto.
   hipotético nem teoria geral de outra tecnologia — termos novos ganham glossário de 1 linha
 - Sem trechos longos de código: cite o nome da classe/anotação e só o trecho que prova o
   ponto, igual aos capítulos existentes
-- Ao mudar o código descrito, atualize o capítulo na mesma alteração
+- Ao mudar o código descrito, atualize o capítulo **e o `visual.html`** na mesma alteração
 
 ### Manutenção
 - Todo arquivo novo ou removido deve ser refletido em `docs/00-LEIA-PRIMEIRO.md`

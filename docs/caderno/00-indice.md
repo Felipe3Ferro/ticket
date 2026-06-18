@@ -24,9 +24,9 @@ flowchart TD
     C3 --> C4["4. O leitor atrasado<br/>grava onde ninguém lê"]
     C4 --> C5["5. O pedidos caiu<br/>e não criei o evento"]
     C5 --> C6["6. O tópico que<br/>ninguém lê"]
-    C6 --> C7["7. Desliguei o Kafka<br/>e saiu 201"]
-    C7 --> C8["8. A mesma mensagem,<br/>quatro vezes"]
-    C8 --> C9["9. Um, dois,<br/>quatro, oito"]
+    C6 --> C7["7. Dual Write<br/>(gravação dupla)"]
+    C7 --> C8["8. Duplicate Message<br/>(mensagem duplicada)"]
+    C8 --> C9["9. Silent Failure<br/>(falha silenciosa)"]
     C9 --> C10["10. Vendi 50 ingressos<br/>de um estoque de 10"]
     C10 --> C11["11. O mapa honesto<br/>do que não é provado"]
 ```
@@ -89,19 +89,25 @@ os dados continuam lá na próxima vez.
 
 ## Os onze capítulos
 
-| # | Capítulo | O que você vê acontecer |
-|---|----------|-------------------------|
-| 1 | [Por que esta plataforma existe](01-ponto-de-partida.md) | Os problemas de tempo de resposta, multidão e falha, o cache e a mensageria como resposta, e a tabela `evento` não existindo do outro lado |
-| 2 | [Trezentos milissegundos é uma eternidade](02-cache-leitura-sob-carga.md) | Como o cache funciona, a leitura caindo de 304 ms para 3 ms e a invalidação |
-| 3 | [O evento removido que continuava no ar](03-problemas-do-cache.md) | Leitura e remoção simultâneas deixando um evento removido no cache, e os outros riscos do cache |
-| 4 | [O leitor atrasado grava onde ninguém lê](04-solucoes-do-cache.md) | A solução ao lado do defeito: chave com versão, cache só depois do commit e leitura sem o Redis |
-| 5 | [O pedidos caiu e eu não consegui criar um evento](05-problema-da-chamada-direta.md) | A chamada HTTP entre serviços: o evento perdido com o pedidos fora do ar e a espera com ele lento |
-| 6 | [O tópico que ninguém lê](06-mensageria-e-kafka.md) | Um tópico nascendo sozinho e a mensagem com o header `mensagem-id` |
-| 7 | [Desliguei o Kafka e a API respondeu 201](07-dual-write-e-outbox.md) | O broker no chão, o `201` saindo igual, e o bilhete esperando 1 min 27 s |
-| 8 | [A mesma mensagem, quatro vezes](08-idempotencia.md) | Quatro reentregas forçadas e nenhum reprocessamento |
-| 9 | [Um, dois, quatro, oito](09-falhas-retentativas-e-dlt.md) | O backoff cronometrado no log e a mensagem chegando à DLT com o motivo |
-| 10 | [Vendi 50 ingressos de um estoque de 10](10-concorrencia-e-estoque.md) | A conta não fechando, e fechando diferente a cada rodada |
-| 11 | [O mapa honesto do que não é provado](11-testes-e-proximos-passos.md) | Os 57 testes, e as linhas do mapa onde a prova não existe |
+Cada capítulo é uma pasta com o texto (`.md`) e a versão visual (`visual.html`, abra no
+navegador): pouco texto e uma bolinha percorrendo o fluxo, passo a passo.
+
+| # | Capítulo | Visual | O que você vê acontecer |
+|---|----------|--------|-------------------------|
+| 1 | [Por que esta plataforma existe](01-ponto-de-partida/01-ponto-de-partida.md) | [▶](01-ponto-de-partida/visual.html) | Os problemas de tempo de resposta, multidão e falha, o cache e a mensageria como resposta, e a tabela `evento` não existindo do outro lado |
+| 2 | [Trezentos milissegundos é uma eternidade](02-cache-leitura-sob-carga/02-cache-leitura-sob-carga.md) | [▶](02-cache-leitura-sob-carga/visual.html) | Como o cache funciona, a leitura caindo de 304 ms para 3 ms e a invalidação |
+| 3 | [O evento removido que continuava no ar](03-problemas-do-cache/03-problemas-do-cache.md) | [▶](03-problemas-do-cache/visual.html) | Leitura e remoção simultâneas deixando um evento removido no cache, e os outros riscos do cache |
+| 4 | [O leitor atrasado grava onde ninguém lê](04-solucoes-do-cache/04-solucoes-do-cache.md) | [▶](04-solucoes-do-cache/visual.html) | A solução ao lado do defeito: chave com versão, cache só depois do commit e leitura sem o Redis |
+| 5 | [O pedidos caiu e eu não consegui criar um evento](05-problema-da-chamada-direta/05-problema-da-chamada-direta.md) | [▶](05-problema-da-chamada-direta/visual.html) | A chamada HTTP entre serviços: o evento perdido com o pedidos fora do ar e a espera com ele lento |
+| 6 | [O tópico que ninguém lê](06-mensageria-e-kafka/06-mensageria-e-kafka.md) | [▶](06-mensageria-e-kafka/visual.html) | Um tópico nascendo sozinho e a mensagem com o header `mensagem-id` |
+| 7 | [Dual Write (gravação dupla)](07-dual-write-e-outbox/07-dual-write-e-outbox.md) | [▶](07-dual-write-e-outbox/visual.html) | O broker no chão, o `201` saindo igual, e o bilhete esperando 1 min 27 s |
+| 8 | [Duplicate Message (mensagem duplicada)](08-idempotencia/08-idempotencia.md) | [▶](08-idempotencia/visual.html) | Quatro reentregas forçadas e nenhum reprocessamento |
+| 9 | [Silent Failure (falha silenciosa)](09-falhas-retentativas-e-dlt/09-falhas-retentativas-e-dlt.md) | [▶](09-falhas-retentativas-e-dlt/visual.html) | O backoff cronometrado no log e a mensagem chegando à DLT com o motivo |
+| 10 | [Vendi 50 ingressos de um estoque de 10](10-concorrencia-e-estoque/10-concorrencia-e-estoque.md) | [▶](10-concorrencia-e-estoque/visual.html) | A conta não fechando, e fechando diferente a cada rodada |
+| 11 | [O mapa honesto do que não é provado](11-testes-e-proximos-passos/11-testes-e-proximos-passos.md) | [▶](11-testes-e-proximos-passos/visual.html) | Os 57 testes, e as linhas do mapa onde a prova não existe |
+
+O motor das animações (CSS e JS) é um só, em [`_visual/`](_visual/), compartilhado pelos
+capítulos.
 
 ---
 Relacionados: [`../00-LEIA-PRIMEIRO.md`](../00-LEIA-PRIMEIRO.md) ·
