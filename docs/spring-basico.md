@@ -60,5 +60,5 @@ O certo é o dado vir por **parâmetro do método** (`comprar(String comprador)`
 chamada tem os seus parâmetros. Atributo de service é só para outros beans, como o repository.
 
 ---
-Relacionados: [Índice do caderno](caderno/00-indice.md) · [Guia de testes](guia-de-testes.md) ·
+Relacionados: [Índice do caderno](caderno/00-indice.md) ·
 [Testes com banco descartável](testes-com-docker.md)

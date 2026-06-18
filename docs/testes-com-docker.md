@@ -1,7 +1,6 @@
 # Testes com banco descartável
 
-Como os testes ganham um Postgres e um Redis só deles, e o que é cada anotação. As outras
-ferramentas de teste estão no [guia de testes](guia-de-testes.md).
+Como os testes ganham um Postgres e um Redis só deles, e o que é cada anotação.
 
 ## A ideia
 
@@ -119,5 +118,4 @@ As duas dependências que já estão no nosso `build.gradle`:
 - O `ticket-orders` tem o **próprio** `PostgresDescartavel`, porque os serviços não compartilham código.
 
 ---
-Relacionados: [Guia de testes](guia-de-testes.md) ·
-[O mapa do que não é provado](caderno/11-testes-e-proximos-passos/11-testes-e-proximos-passos.md)
+Relacionados: [O mapa do que não é provado](caderno/11-testes-e-proximos-passos/11-testes-e-proximos-passos.md)

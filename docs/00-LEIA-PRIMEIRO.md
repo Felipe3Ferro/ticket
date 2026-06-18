@@ -31,7 +31,6 @@ duplicata é o 8, ligar `SIMULAR_FALHA` e ver a DLT é o 9. Não há roteiro pr�
 
 | Arquivo | Para quê |
 |---------|----------|
-| [`guia-de-testes.md`](guia-de-testes.md) | As anotações e os métodos para escrever um teste: `@Test`, `@BeforeEach`, `@Mock`, `executeWithoutResult` e outros, com exemplos do projeto. |
 | [`testes-com-docker.md`](testes-com-docker.md) | Como funcionam o `PostgresDescartavel` e o `RedisDescartavel`: Testcontainers, `@ServiceConnection`, `@TestConfiguration` e como criar outro. |
 
 ## Roteiro
